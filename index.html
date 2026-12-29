@@ -1,0 +1,2143 @@
+<!DOCTYPE html>
+<html lang="ko" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>학습 플래너 · 매일 / 주</title>
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // Tailwind 커스텀 설정 (다크모드 class 기반, 폰트 및 그림자 토큰)
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Pretendard Variable', 'Pretendard', 'Inter', 'Noto Sans KR', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          boxShadow: {
+            soft: '0 2px 12px -2px rgba(15, 23, 42, 0.06), 0 1px 4px -1px rgba(15, 23, 42, 0.04)',
+            card: '0 8px 28px -8px rgba(15, 23, 42, 0.08)',
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- 한글 가독성이 뛰어난 Pretendard & Inter 폰트 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" />
+
+  <style>
+    /* 기본 터치 하이라이트 및 스크롤바 정돈 */
+    html {
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      font-family: 'Pretendard Variable', 'Pretendard', 'Inter', 'Noto Sans KR', system-ui, sans-serif;
+    }
+
+    /* 칸 채우기 시 경쾌한 팝 애니메이션 */
+    @keyframes boxPop {
+      0% { transform: scale(0.82); }
+      55% { transform: scale(1.08); }
+      100% { transform: scale(1); }
+    }
+
+    .box-pop {
+      animation: boxPop 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* 토스트 및 모달 페이드 전환 */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .animate-fade-up {
+      animation: fadeUp 0.22s ease-out forwards;
+    }
+
+    /* 30분 정사각형 칸 인터랙션 기본 스타일 */
+    .time-box {
+      aspect-ratio: 1 / 1;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: transform 0.12s ease, background-color 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .time-box:hover {
+      transform: translateY(-1px);
+    }
+
+    .time-box:active {
+      transform: scale(0.92);
+    }
+
+    /* 30분 단위 4칸 배치 (모바일에서도 누르기 편한 정사각형 크기 유지) */
+    .box-pair-grid {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .box-pair-grid .time-box {
+      width: 2.35rem;
+      height: 2.35rem;
+      flex: 0 0 auto;
+    }
+
+    /* 2칸(1시간) 뒤에 구분 간격 부여 */
+    .box-pair-grid .hour-gap {
+      margin-right: 0.375rem;
+    }
+
+    @media (min-width: 640px) {
+      .box-pair-grid {
+        gap: 0.375rem;
+      }
+      .box-pair-grid .time-box {
+        width: 2.15rem;
+        height: 2.15rem;
+      }
+      .box-pair-grid .hour-gap {
+        margin-right: 0.45rem;
+      }
+    }
+
+    @media (min-width: 1024px) {
+      .box-pair-grid {
+        gap: 0.375rem;
+      }
+      .box-pair-grid .time-box {
+        width: 2rem;
+        height: 2rem;
+      }
+      .box-pair-grid .hour-gap {
+        margin-right: 0.5rem;
+      }
+    }
+
+    /* 얇고 깔끔한 가로 스크롤바 (주간 테이블 모바일 뷰용) */
+    .thin-scroll::-webkit-scrollbar {
+      height: 6px;
+      width: 6px;
+    }
+    .thin-scroll::-webkit-scrollbar-thumb {
+      background-color: rgba(148, 163, 184, 0.45);
+      border-radius: 9999px;
+    }
+    .thin-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    /* 그래프 막대 세그먼트 부드러운 전환 */
+    .bar-segment {
+      transition: height 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.15s ease, filter 0.15s ease;
+    }
+    .bar-segment:hover {
+      filter: brightness(1.08);
+    }
+
+    /* 숫자 폭 고정 */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 selection:bg-indigo-200 dark:selection:bg-indigo-900">
+
+  <!-- 저장소 비활성화 시 안내 배너 -->
+  <div id="storage-warning" class="hidden bg-amber-50 dark:bg-amber-950/60 border-b border-amber-200 dark:border-amber-800 px-4 py-2 text-center text-xs sm:text-sm text-amber-800 dark:text-amber-200">
+    현재 브라우저 환경에서 로컬 저장소 사용이 제한되어 새로고침 시 기록이 유지되지 않을 수 있습니다.
+  </div>
+
+  <!-- 상단 고정 헤더 -->
+  <header class="sticky top-0 z-30 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/85 dark:bg-slate-900/85 backdrop-blur-md">
+    <div class="mx-auto max-w-6xl px-3 sm:px-6 py-3">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <!-- 로고 및 오늘 날짜 -->
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-slate-900 to-slate-700 dark:from-indigo-500 dark:to-violet-600 text-white shadow-soft">
+            <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="18" rx="3"></rect>
+              <line x1="16" y1="2" x2="16" y2="6"></line>
+              <line x1="8" y1="2" x2="8" y2="6"></line>
+              <line x1="3" y1="10" x2="21" y2="10"></line>
+              <path d="M8 15h.01M12 15h.01M16 15h.01"></path>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight truncate">학습 플래너</h1>
+            <p id="header-date-label" class="text-xs sm:text-[13px] font-medium text-slate-500 dark:text-slate-400 tabular-nums truncate"></p>
+          </div>
+        </div>
+
+        <!-- 매일 / 주 버전 탭 전환 -->
+        <nav class="order-3 sm:order-2 flex w-full sm:w-auto items-center gap-1 rounded-2xl bg-slate-100 dark:bg-slate-800 p-1" aria-label="보기 전환">
+          <button
+            type="button"
+            id="tab-daily"
+            data-tab="daily"
+            class="tab-btn flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2 text-sm font-bold transition-all duration-150 bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm"
+            aria-pressed="true"
+          >
+            <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="18" rx="3"></rect>
+              <line x1="16" y1="2" x2="16" y2="6"></line>
+              <line x1="8" y1="2" x2="8" y2="6"></line>
+              <line x1="3" y1="10" x2="21" y2="10"></line>
+            </svg>
+            <span>매일</span>
+          </button>
+          <button
+            type="button"
+            id="tab-weekly"
+            data-tab="weekly"
+            class="tab-btn flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2 text-sm font-bold transition-all duration-150 text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+            aria-pressed="false"
+          >
+            <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="20" x2="18" y2="10"></line>
+              <line x1="12" y1="20" x2="12" y2="4"></line>
+              <line x1="6" y1="20" x2="6" y2="14"></line>
+            </svg>
+            <span>주</span>
+          </button>
+        </nav>
+
+        <!-- 유틸리티 버튼 (백업, 전체화면, 초기화, 다크모드) -->
+        <div class="order-2 sm:order-3 flex items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            id="btn-open-sync"
+            class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+            title="기록 백업 / 다른 화면으로 옮기기"
+            aria-label="기록 백업 및 불러오기 메뉴 열기"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span class="hidden sm:inline">백업</span>
+          </button>
+          <button
+            type="button"
+            id="btn-fullscreen"
+            class="hidden sm:flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+            title="현재 화면 그대로 전체화면 전환"
+            aria-label="전체화면 전환"
+          >
+            <svg id="icon-fs-expand" class="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="15 3 21 3 21 9"></polyline>
+              <polyline points="9 21 3 21 3 15"></polyline>
+              <line x1="21" y1="3" x2="14" y2="10"></line>
+              <line x1="3" y1="21" x2="10" y2="14"></line>
+            </svg>
+            <svg id="icon-fs-compress" class="hidden h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="4 14 10 14 10 20"></polyline>
+              <polyline points="20 10 14 10 14 4"></polyline>
+              <line x1="14" y1="10" x2="21" y2="3"></line>
+              <line x1="3" y1="21" x2="10" y2="14"></line>
+            </svg>
+          </button>
+          <button
+            type="button"
+            id="btn-open-reset"
+            class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-2.5 sm:px-3 py-2 text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+            title="기록 초기화"
+            aria-label="기록 초기화 메뉴 열기"
+          >
+            <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+              <path d="M3 3v5h5"></path>
+            </svg>
+            <span class="hidden sm:inline">초기화</span>
+          </button>
+          <button
+            type="button"
+            id="btn-theme-toggle"
+            class="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
+            title="테마 전환"
+            aria-label="라이트/다크 테마 전환"
+          >
+            <!-- 달 아이콘 (라이트모드일 때 표시) -->
+            <svg id="icon-moon" class="h-4 w-4 sm:h-[18px] sm:w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+            <!-- 해 아이콘 (다크모드일 때 표시) -->
+            <svg id="icon-sun" class="hidden h-4 w-4 sm:h-[18px] sm:w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="5"></circle>
+              <line x1="12" y1="1" x2="12" y2="3"></line>
+              <line x1="12" y1="21" x2="12" y2="23"></line>
+              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+              <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+              <line x1="1" y1="12" x2="3" y2="12"></line>
+              <line x1="21" y1="12" x2="23" y2="12"></line>
+              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+              <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 메인 콘텐츠 컨테이너 -->
+  <main class="mx-auto max-w-6xl px-3 sm:px-6 py-5 sm:py-7 pb-20">
+
+    <!-- ===================== 매일 버전 (Daily View) ===================== -->
+    <section id="view-daily" class="space-y-5 animate-fade-up">
+      <!-- 오늘의 요약 카드 -->
+      <div class="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 shadow-soft">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <div class="inline-flex items-center gap-1.5 rounded-full bg-slate-100 dark:bg-slate-800 px-3 py-1 text-xs font-semibold text-slate-600 dark:text-slate-300 mb-2">
+              <span class="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
+              <span>오늘의 학습 기록</span>
+            </div>
+            <div class="flex items-baseline gap-3 flex-wrap">
+              <p id="daily-total-time" class="text-2xl sm:text-4xl font-extrabold tracking-tight tabular-nums text-slate-900 dark:text-white">0분</p>
+              <span id="daily-total-boxes" class="text-xs sm:text-sm font-semibold text-slate-500 dark:text-slate-400 tabular-nums">채운 칸 0개 · 칸 1개 = 30분</span>
+            </div>
+          </div>
+          <p class="text-xs leading-relaxed text-slate-500 dark:text-slate-400 sm:text-right max-w-xs">
+            입력한 기록은 <strong class="font-semibold text-slate-700 dark:text-slate-200">오늘 자정까지</strong> 매일·주 보기에 모두 표시되며,<br class="hidden sm:inline" />
+            내일이 되면 <strong class="font-semibold text-slate-700 dark:text-slate-200">주 보기에만</strong> 이번 주(월~일) 동안 유지됩니다.
+          </p>
+        </div>
+
+        <!-- 오늘의 과목별 비율 스택 바 -->
+        <div class="mt-4">
+          <div id="daily-ratio-bar" class="flex h-3.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800 transition-all"></div>
+        </div>
+
+        <!-- 과목 색상 범례 & 바로 이동 버튼 -->
+        <div id="daily-subject-pills" class="mt-4 flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- 과목별 카드 리스트 (7개 과목) -->
+      <div id="daily-subjects-container" class="space-y-4"></div>
+    </section>
+
+    <!-- ===================== 주 버전 (Weekly View) ===================== -->
+    <section id="view-weekly" class="hidden space-y-5 animate-fade-up">
+      <!-- 주간 헤더 & KPI 카드 -->
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-soft flex flex-col justify-between">
+          <div>
+            <span class="inline-flex items-center rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-xs font-semibold text-slate-600 dark:text-slate-300">이번 주 기간</span>
+            <p id="weekly-range-label" class="mt-2 text-sm sm:text-base font-bold text-slate-800 dark:text-slate-100 tabular-nums"></p>
+          </div>
+          <div class="mt-4">
+            <p class="text-xs font-medium text-slate-500 dark:text-slate-400">주간 총 학습 시간</p>
+            <p id="weekly-grand-total" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white tabular-nums mt-0.5">0분</p>
+          </div>
+        </div>
+
+        <div class="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-soft flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">일 평균 (경과 일수 기준)</span>
+            <span id="weekly-days-badge" class="rounded-full bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[11px] font-bold text-slate-600 dark:text-slate-300 tabular-nums"></span>
+          </div>
+          <div class="mt-3">
+            <p id="weekly-daily-avg" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white tabular-nums">0분</p>
+            <p id="weekly-active-days" class="mt-1 text-xs text-slate-500 dark:text-slate-400 tabular-nums">학습한 날: 0일 / 7일</p>
+          </div>
+        </div>
+
+        <div class="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 shadow-soft flex flex-col justify-between">
+          <span class="text-xs font-semibold text-slate-500 dark:text-slate-400">가장 많이 학습한 과목</span>
+          <div id="weekly-top-subject" class="mt-3">
+            <p class="text-lg font-bold text-slate-400 dark:text-slate-500">아직 기록이 없어요</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 요일별 과목 누적 막대 그래프 (월~일) -->
+      <div class="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 shadow-soft">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">요일별 과목 누적 시간 (월~일)</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">각 요일 막대나 아래 표의 날짜를 누르면 해당 날짜의 상세 기록을 볼 수 있습니다.</p>
+          </div>
+          <!-- 과목 색상 범례 -->
+          <div id="weekly-chart-legend" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <!-- 인터랙티브 스택 바 차트 영역 -->
+        <div id="weekly-chart-wrapper" class="relative mt-2 pt-6 pb-2">
+          <!-- JS로 그리드 및 월~일 누적 막대 렌더링 -->
+        </div>
+
+        <!-- 호버/선택된 요일 빠른 요약 바 -->
+        <div id="weekly-chart-inspector" class="mt-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/70 px-4 py-3 text-xs sm:text-sm min-h-[48px] flex flex-wrap items-center justify-between gap-2">
+          <span class="text-slate-500 dark:text-slate-400">요일 막대 위에 마우스를 올리거나 클릭하면 과목별 세부 시간을 확인할 수 있어요.</span>
+        </div>
+      </div>
+
+      <!-- 과목 × 요일 주간 시간 표 -->
+      <div class="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 shadow-soft">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h2 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">과목별 주간 시간표</h2>
+          <span class="text-xs font-medium text-slate-500 dark:text-slate-400">단위: 시간(h) / 분(m) · 좌우 스크롤 가능</span>
+        </div>
+        <div class="overflow-x-auto thin-scroll -mx-1 px-1">
+          <table id="weekly-table" class="w-full min-w-[680px] border-separate border-spacing-y-1.5 text-sm">
+            <!-- JS로 동적 생성 -->
+          </table>
+        </div>
+      </div>
+
+      <!-- 과목별 주간 총 시간 비중 카드 -->
+      <div class="rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 sm:p-6 shadow-soft">
+        <h2 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white mb-4">과목별 주간 총 시간 및 비중</h2>
+        <div id="weekly-subject-breakdown" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 요일 상세 모달 (과거 요일 기록 열람용) -->
+  <div id="day-detail-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="day-modal-title">
+    <div class="w-full max-w-2xl max-h-[85vh] overflow-hidden flex flex-col rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-2xl animate-fade-up">
+      <div class="flex items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 px-5 py-4">
+        <div>
+          <h3 id="day-modal-title" class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">날짜 상세 기록</h3>
+          <p id="day-modal-subtitle" class="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums mt-0.5"></p>
+        </div>
+        <button type="button" id="btn-close-day-modal" class="flex h-9 w-9 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" aria-label="모달 닫기">
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div id="day-modal-body" class="overflow-y-auto thin-scroll p-5 space-y-3"></div>
+      <div class="flex items-center justify-end gap-2 border-t border-slate-200 dark:border-slate-800 px-5 py-3 bg-slate-50/70 dark:bg-slate-900">
+        <button type="button" id="btn-day-modal-go-today" class="hidden rounded-xl bg-slate-900 dark:bg-indigo-600 px-4 py-2 text-xs sm:text-sm font-bold text-white hover:opacity-90 transition-opacity">매일 보기로 이동</button>
+        <button type="button" id="btn-day-modal-ok" class="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-4 py-2 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 초기화 확인 모달 (alert / confirm 대체) -->
+  <div id="reset-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="reset-modal-title">
+    <div class="w-full max-w-md rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 shadow-2xl animate-fade-up">
+      <h3 id="reset-modal-title" class="text-lg font-extrabold text-slate-900 dark:text-white">기록 초기화</h3>
+      <p class="mt-1.5 text-sm text-slate-500 dark:text-slate-400">
+        원하는 초기화 범위를 선택하세요. 삭제된 기록은 되돌릴 수 없습니다.
+      </p>
+
+      <div class="mt-5 space-y-2.5">
+        <button type="button" id="btn-reset-today" class="w-full flex items-center justify-between rounded-2xl border border-rose-200 dark:border-rose-900/70 bg-rose-50/70 dark:bg-rose-950/40 px-4 py-3.5 text-left hover:bg-rose-100/70 dark:hover:bg-rose-950/70 transition-colors">
+          <div>
+            <p class="text-sm font-bold text-rose-700 dark:text-rose-300">오늘 기록만 비우기</p>
+            <p class="text-xs text-rose-600/80 dark:text-rose-400/80 mt-0.5">오늘의 임무와 채운 칸을 초기화하고, 주간의 다른 요일은 유지합니다.</p>
+          </div>
+          <svg class="h-5 w-5 shrink-0 text-rose-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </button>
+
+        <button type="button" id="btn-reset-week" class="w-full flex items-center justify-between rounded-2xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/80 px-4 py-3.5 text-left hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+          <div>
+            <p class="text-sm font-bold text-slate-800 dark:text-slate-100">이번 주 전체 기록 초기화</p>
+            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">월요일부터 일요일까지 저장된 모든 기록을 지웁니다.</p>
+          </div>
+          <svg class="h-5 w-5 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
+        </button>
+      </div>
+
+      <div class="mt-5 flex justify-end">
+        <button type="button" id="btn-close-reset" class="rounded-xl px-4 py-2 text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">취소</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 기록 백업 / 불러오기(동기화) 모달 -->
+  <div id="sync-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/55 backdrop-blur-xs" role="dialog" aria-modal="true" aria-labelledby="sync-modal-title">
+    <div class="w-full max-w-lg max-h-[88vh] overflow-y-auto thin-scroll rounded-3xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 sm:p-6 shadow-2xl animate-fade-up">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <h3 id="sync-modal-title" class="text-lg font-extrabold text-slate-900 dark:text-white">기록 백업 · 불러오기</h3>
+          <p class="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+            미리보기 창과 전체화면 창의 출처(주소)가 다르면 브라우저 보안상 저장 공간이 분리됩니다. 아래 기능으로 기록을 옮기거나 병합할 수 있습니다.
+          </p>
+        </div>
+        <button type="button" id="btn-close-sync" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors" aria-label="백업 모달 닫기">
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <!-- 현재 저장 공간 식별 정보 -->
+      <div class="mt-3 rounded-xl border border-slate-200/80 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-800/60 px-3 py-2 text-[11px] font-medium text-slate-600 dark:text-slate-300 flex items-center gap-2">
+        <span class="h-2 w-2 rounded-full bg-indigo-500 shrink-0"></span>
+        <span id="sync-origin-label" class="truncate"></span>
+      </div>
+
+      <!-- 1. 내보내기 -->
+      <div class="mt-4 rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/40 p-4 space-y-2.5">
+        <h4 class="text-sm font-extrabold text-slate-800 dark:text-slate-100">1. 현재 화면 기록 내보내기</h4>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" id="btn-copy-backup" class="flex-1 min-w-[140px] rounded-xl bg-slate-900 dark:bg-indigo-600 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-white hover:opacity-90 transition-opacity">기록 코드 복사</button>
+          <button type="button" id="btn-download-backup" class="flex-1 min-w-[140px] rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors">JSON 파일 저장</button>
+        </div>
+        <textarea id="sync-export-code" readonly rows="3" class="hidden w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-2.5 text-[11px] font-mono text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-400" aria-label="내보낼 기록 코드"></textarea>
+      </div>
+
+      <!-- 2. 불러오기 / 병합 -->
+      <div class="mt-3.5 rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/40 p-4 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <h4 class="text-sm font-extrabold text-slate-800 dark:text-slate-100">2. 다른 화면 기록 가져오기</h4>
+          <label for="input-import-file" class="cursor-pointer text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline">파일 선택</label>
+          <input type="file" id="input-import-file" accept=".json,application/json" class="hidden" />
+        </div>
+        <textarea id="sync-import-code" rows="3" placeholder="다른 화면에서 복사한 기록 코드를 여기에 붙여넣으세요..." class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-2.5 text-xs font-mono text-slate-800 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-400" aria-label="가져올 기록 코드 입력"></textarea>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" id="btn-import-merge" class="flex-1 min-w-[130px] rounded-xl bg-emerald-600 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-emerald-700 transition-colors">기존과 병합</button>
+          <button type="button" id="btn-import-overwrite" class="flex-1 min-w-[130px] rounded-xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-950/70 transition-colors">덮어쓰기</button>
+        </div>
+      </div>
+
+      <!-- 안내 / 오류 메시지 -->
+      <p id="sync-feedback" class="hidden mt-3 rounded-xl px-3 py-2 text-xs font-semibold"></p>
+
+      <div class="mt-4 flex justify-end">
+        <button type="button" id="btn-sync-done" class="rounded-xl px-4 py-2 text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 토스트 알림 컨테이너 -->
+  <div id="toast-container" class="pointer-events-none fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 flex-col items-center gap-2 px-4 w-full max-w-sm"></div>
+
+  <!-- 푸터 안내 -->
+  <footer class="border-t border-slate-200/70 dark:border-slate-800/70 bg-white/60 dark:bg-slate-900/50 py-5 text-center text-xs text-slate-500 dark:text-slate-400 px-4">
+    <p>모든 기록은 현재 브라우저에 자동 저장되며, 이번 주(월~일) 동안 유지됩니다. 칸 1개는 30분(임무당 최대 2시간)을 의미합니다.</p>
+  </footer>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* =====================================================================
+       * 1. 상수 및 과목 팔레트 정의
+       *    각 과목은 서로 뚜렷이 구분되는 고유 색상을 가지며,
+       *    임무 3개와 주간 그래프/표 전체에 동일한 과목 색상이 일관되게 사용됩니다.
+       * ===================================================================== */
+      const STORAGE_KEY = 'study_planner_data_v1';
+      const THEME_KEY = 'study_planner_theme_v1';
+      const TASKS_PER_SUBJECT = 3;
+      const BOXES_PER_TASK = 4; // 4칸 * 30분 = 2시간
+      const MINUTES_PER_BOX = 30;
+
+      const WEEKDAY_LABELS = ['월', '화', '수', '목', '금', '토', '일'];
+      const FULL_WEEKDAY_LABELS = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일', '일요일'];
+
+      // 7개 과목 고유 팔레트 (라이트/다크 모드 명도 대비 최적화)
+      const SUBJECTS = [
+        {
+          id: 'prob',
+          name: '확통',
+          color: '#2563EB',
+          softBg: '#EFF6FF',
+          border: '#BFDBFE',
+          darkBg: 'rgba(37, 99, 235, 0.16)',
+          darkBorder: 'rgba(96, 165, 250, 0.35)',
+          textLight: '#1D4ED8',
+          textDark: '#93C5FD',
+        },
+        {
+          id: 'calc2',
+          name: '미적분2',
+          color: '#7C3AED',
+          softBg: '#F5F3FF',
+          border: '#DDD6FE',
+          darkBg: 'rgba(124, 58, 237, 0.16)',
+          darkBorder: 'rgba(167, 139, 250, 0.35)',
+          textLight: '#6D28D9',
+          textDark: '#C4B5FD',
+        },
+        {
+          id: 'eng',
+          name: '영어',
+          color: '#059669',
+          softBg: '#ECFDF5',
+          border: '#A7F3D0',
+          darkBg: 'rgba(5, 150, 105, 0.16)',
+          darkBorder: 'rgba(52, 211, 153, 0.35)',
+          textLight: '#047857',
+          textDark: '#6EE7B7',
+        },
+        {
+          id: 'reading',
+          name: '독서',
+          color: '#D97706',
+          softBg: '#FFFBEB',
+          border: '#FDE68A',
+          darkBg: 'rgba(217, 119, 6, 0.16)',
+          darkBorder: 'rgba(251, 191, 36, 0.35)',
+          textLight: '#B45309',
+          textDark: '#FCD34D',
+        },
+        {
+          id: 'em_quantum',
+          name: '전자기와 양자',
+          color: '#0891B2',
+          softBg: '#ECFEFF',
+          border: '#A5F3FC',
+          darkBg: 'rgba(8, 145, 178, 0.16)',
+          darkBorder: 'rgba(34, 211, 238, 0.35)',
+          textLight: '#0E7490',
+          textDark: '#67E8F9',
+        },
+        {
+          id: 'chem',
+          name: '화학반응의 세계',
+          color: '#E11D48',
+          softBg: '#FFF1F2',
+          border: '#FECDD3',
+          darkBg: 'rgba(225, 29, 72, 0.16)',
+          darkBorder: 'rgba(251, 113, 133, 0.35)',
+          textLight: '#BE123C',
+          textDark: '#FDA4AF',
+        },
+        {
+          id: 'self_dev',
+          name: '자기계발',
+          color: '#C026D3',
+          softBg: '#FDF4FF',
+          border: '#F0ABFC',
+          darkBg: 'rgba(192, 38, 211, 0.16)',
+          darkBorder: 'rgba(232, 121, 249, 0.35)',
+          textLight: '#A21CAF',
+          textDark: '#F0ABFC',
+        },
+      ];
+
+      // 기존 저장 데이터의 과목 키가 달랐을 경우를 대비한 호환 매핑
+      const LEGACY_SUBJECT_ALIASES = {
+        prob: ['prob_stat', 'probability'],
+        calc2: ['calc', 'calculus2', 'calculus'],
+        eng: ['english'],
+        reading: ['read', 'book'],
+        em_quantum: ['em', 'quantum', 'physics', 'electromagnetism'],
+        chem: ['chemistry'],
+        self_dev: ['selfdev', 'self', 'growth'],
+      };
+
+      /* =====================================================================
+       * 2. 앱 전역 상태
+       * ===================================================================== */
+      let activeTab = 'daily';
+      let activeTodayStr = '';
+      let selectedInspectorDay = '';
+      let store = { weekStart: '', days: {} };
+      const dragState = {
+        active: false,
+        targetValue: false,
+        subjectId: null,
+        taskIndex: null,
+      };
+
+      /* =====================================================================
+       * 3. 날짜 및 포맷 유틸리티 (로컬 시간대 / 한국 시간 기준)
+       * ===================================================================== */
+      function pad2(num) {
+        return String(num).padStart(2, '0');
+      }
+
+      function toLocalDateStr(dateObj) {
+        return `${dateObj.getFullYear()}-${pad2(dateObj.getMonth() + 1)}-${pad2(dateObj.getDate())}`;
+      }
+
+      function parseLocalDateStr(dateStr) {
+        const parts = String(dateStr || '').split('-').map(Number);
+        if (parts.length !== 3 || parts.some((n) => Number.isNaN(n))) {
+          return new Date();
+        }
+        return new Date(parts[0], parts[1] - 1, parts[2]);
+      }
+
+      /**
+       * 주어진 날짜가 속한 이번 주(월요일~일요일) 정보를 반환합니다.
+       */
+      function getWeekInfo(baseDate = new Date()) {
+        const jsDay = baseDate.getDay(); // 일=0, 월=1 ... 토=6
+        const mondayOffset = jsDay === 0 ? -6 : 1 - jsDay;
+        const monday = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + mondayOffset);
+        const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
+        const todayStr = toLocalDateStr(new Date());
+
+        const days = [];
+        for (let i = 0; i < 7; i++) {
+          const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+          const dateStr = toLocalDateStr(d);
+          days.push({
+            dateStr,
+            label: WEEKDAY_LABELS[i],
+            fullLabel: FULL_WEEKDAY_LABELS[i],
+            monthDay: `${d.getMonth() + 1}/${d.getDate()}`,
+            isToday: dateStr === todayStr,
+          });
+        }
+
+        const rangeLabel = `${monday.getFullYear()}.${pad2(monday.getMonth() + 1)}.${pad2(monday.getDate())} (월) ~ ${sunday.getFullYear()}.${pad2(sunday.getMonth() + 1)}.${pad2(sunday.getDate())} (일)`;
+        return {
+          mondayStr: toLocalDateStr(monday),
+          sundayStr: toLocalDateStr(sunday),
+          rangeLabel,
+          days,
+        };
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function hexToRgba(hex, alpha) {
+        const clean = String(hex || '#64748B').replace('#', '');
+        if (clean.length !== 6) return `rgba(100, 116, 139, ${alpha})`;
+        const r = parseInt(clean.slice(0, 2), 16);
+        const g = parseInt(clean.slice(2, 4), 16);
+        const b = parseInt(clean.slice(4, 6), 16);
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+      }
+
+      function formatDuration(minutes) {
+        const total = Math.max(0, Math.round(Number(minutes) || 0));
+        const h = Math.floor(total / 60);
+        const m = total % 60;
+        if (h === 0) return `${m}분`;
+        if (m === 0) return `${h}시간`;
+        return `${h}시간 ${m}분`;
+      }
+
+      function formatCompactDuration(minutes) {
+        const total = Math.max(0, Math.round(Number(minutes) || 0));
+        if (total === 0) return '0m';
+        const h = Math.floor(total / 60);
+        const m = total % 60;
+        if (h === 0) return `${m}m`;
+        if (m === 0) return `${h}h`;
+        return `${h}h ${m}m`;
+      }
+
+      function formatHoursDecimal(minutes) {
+        const hrs = Math.round(((Number(minutes) || 0) / 60) * 10) / 10;
+        return `${hrs}h`;
+      }
+
+      /* =====================================================================
+       * 4. 테마 관리 (라이트 / 다크 모드)
+       * ===================================================================== */
+      function isDarkMode() {
+        return document.documentElement.classList.contains('dark');
+      }
+
+      function syncThemeIcons() {
+        const dark = isDarkMode();
+        const moonIcon = document.getElementById('icon-moon');
+        const sunIcon = document.getElementById('icon-sun');
+        if (moonIcon) moonIcon.classList.toggle('hidden', dark);
+        if (sunIcon) sunIcon.classList.toggle('hidden', !dark);
+      }
+
+      function initTheme() {
+        let saved = null;
+        try {
+          saved = localStorage.getItem(THEME_KEY);
+        } catch {
+          saved = null;
+        }
+        const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const shouldBeDark = saved === 'dark' || (saved === null && prefersDark);
+        document.documentElement.classList.toggle('dark', shouldBeDark);
+        syncThemeIcons();
+      }
+
+      function toggleTheme() {
+        const nextDark = !isDarkMode();
+        document.documentElement.classList.toggle('dark', nextDark);
+        try {
+          localStorage.setItem(THEME_KEY, nextDark ? 'dark' : 'light');
+        } catch {
+          // 저장소가 제한된 환경에서는 무시
+        }
+        syncThemeIcons();
+        renderAll();
+      }
+
+      /* =====================================================================
+       * 5. 토스트 알림 유틸리티
+       * ===================================================================== */
+      function showToast(message) {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+
+        const toast = document.createElement('div');
+        toast.className = 'pointer-events-auto rounded-2xl border border-slate-700/60 dark:border-slate-600/60 bg-slate-900/95 dark:bg-slate-800/95 px-4 py-2.5 text-center text-xs sm:text-sm font-semibold text-white shadow-lg animate-fade-up';
+        toast.textContent = message;
+        container.appendChild(toast);
+
+        setTimeout(() => {
+          toast.style.transition = 'opacity 0.2s ease, transform 0.2s ease';
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(6px)';
+          setTimeout(() => toast.remove(), 220);
+        }, 2400);
+      }
+
+      /* =====================================================================
+       * 6. 데이터 모델 생성 · 정제 · 저장소 관리
+       * ===================================================================== */
+      function createEmptyDayData() {
+        const subjects = {};
+        for (const subj of SUBJECTS) {
+          subjects[subj.id] = Array.from({ length: TASKS_PER_SUBJECT }, () => ({
+            text: '',
+            boxes: Array(BOXES_PER_TASK).fill(false),
+          }));
+        }
+        return { subjects };
+      }
+
+      function findLegacyTasks(rawSubjects, subjectId) {
+        const aliases = LEGACY_SUBJECT_ALIASES[subjectId] || [];
+        for (const key of aliases) {
+          if (Array.isArray(rawSubjects[key])) return rawSubjects[key];
+        }
+        return null;
+      }
+
+      function sanitizeDayData(raw) {
+        const clean = createEmptyDayData();
+        if (!raw || typeof raw !== 'object' || !raw.subjects || typeof raw.subjects !== 'object') {
+          return clean;
+        }
+
+        for (const subj of SUBJECTS) {
+          const sourceTasks = Array.isArray(raw.subjects[subj.id])
+            ? raw.subjects[subj.id]
+            : findLegacyTasks(raw.subjects, subj.id);
+          if (!sourceTasks) continue;
+
+          for (let t = 0; t < TASKS_PER_SUBJECT; t++) {
+            const rawTask = sourceTasks[t];
+            if (!rawTask || typeof rawTask !== 'object') continue;
+            clean.subjects[subj.id][t].text = typeof rawTask.text === 'string' ? rawTask.text : '';
+            if (Array.isArray(rawTask.boxes)) {
+              for (let b = 0; b < BOXES_PER_TASK; b++) {
+                clean.subjects[subj.id][t].boxes[b] = Boolean(rawTask.boxes[b]);
+              }
+            }
+          }
+        }
+        return clean;
+      }
+
+      function setStorageWarning(show) {
+        const banner = document.getElementById('storage-warning');
+        if (banner) banner.classList.toggle('hidden', !show);
+      }
+
+      function saveStore() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+          setStorageWarning(false);
+        } catch {
+          setStorageWarning(true);
+        }
+      }
+
+      /**
+       * 이번 주(월~일) 데이터만 남기고 이전 주 기록은 정리합니다.
+       * 오늘 데이터가 없으면 빈 상태로 생성해 매일 보기가 새로 시작되도록 합니다.
+       */
+      function loadAndPruneStore() {
+        const now = new Date();
+        activeTodayStr = toLocalDateStr(now);
+        const weekInfo = getWeekInfo(now);
+
+        let parsed = null;
+        try {
+          const rawStr = localStorage.getItem(STORAGE_KEY);
+          if (rawStr) parsed = JSON.parse(rawStr);
+          setStorageWarning(false);
+        } catch {
+          parsed = null;
+          setStorageWarning(true);
+        }
+
+        const nextDays = {};
+        if (parsed && typeof parsed === 'object' && parsed.days && typeof parsed.days === 'object') {
+          for (const [dateStr, dayData] of Object.entries(parsed.days)) {
+            if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr) && dateStr >= weekInfo.mondayStr && dateStr <= weekInfo.sundayStr) {
+              nextDays[dateStr] = sanitizeDayData(dayData);
+            }
+          }
+        }
+
+        if (!nextDays[activeTodayStr]) {
+          nextDays[activeTodayStr] = createEmptyDayData();
+        }
+
+        store = {
+          weekStart: weekInfo.mondayStr,
+          days: nextDays,
+        };
+        saveStore();
+      }
+
+      function checkDateRollover() {
+        const nowStr = toLocalDateStr(new Date());
+        if (nowStr === activeTodayStr) return;
+
+        const prevWeekStart = store.weekStart;
+        loadAndPruneStore();
+        selectedInspectorDay = activeTodayStr;
+        renderAll();
+
+        if (prevWeekStart && prevWeekStart !== store.weekStart) {
+          showToast('새로운 주가 시작되어 주간 기록이 새로 열렸습니다.');
+        } else {
+          showToast('자정이 지나 새로운 하루로 갱신되었습니다. 어제 기록은 주 보기에 유지됩니다.');
+        }
+      }
+
+      function getTodayData() {
+        if (!store.days[activeTodayStr]) {
+          store.days[activeTodayStr] = createEmptyDayData();
+        }
+        return store.days[activeTodayStr];
+      }
+
+      /* =====================================================================
+       * 7. 학습 시간 집계 계산
+       * ===================================================================== */
+      function getTaskMinutes(task) {
+        if (!task || !Array.isArray(task.boxes)) return 0;
+        let count = 0;
+        for (let b = 0; b < BOXES_PER_TASK; b++) {
+          if (task.boxes[b]) count++;
+        }
+        return count * MINUTES_PER_BOX;
+      }
+
+      function getSubjectDayMinutes(dayData, subjectId) {
+        const tasks = dayData?.subjects?.[subjectId];
+        if (!Array.isArray(tasks)) return 0;
+        return tasks.reduce((sum, task) => sum + getTaskMinutes(task), 0);
+      }
+
+      function getDayTotalMinutes(dayData) {
+        if (!dayData) return 0;
+        return SUBJECTS.reduce((sum, subj) => sum + getSubjectDayMinutes(dayData, subj.id), 0);
+      }
+
+      function getWeeklyStats() {
+        const todayDate = parseLocalDateStr(activeTodayStr);
+        const weekInfo = getWeekInfo(todayDate);
+        const subjectTotals = {};
+        for (const subj of SUBJECTS) {
+          subjectTotals[subj.id] = 0;
+        }
+
+        let grandTotal = 0;
+        let activeDays = 0;
+        const dailySummaries = weekInfo.days.map((d) => {
+          const dayData = store.days[d.dateStr] || null;
+          const bySubject = {};
+          let totalMinutes = 0;
+          for (const subj of SUBJECTS) {
+            const mins = getSubjectDayMinutes(dayData, subj.id);
+            bySubject[subj.id] = mins;
+            subjectTotals[subj.id] += mins;
+            totalMinutes += mins;
+          }
+          if (totalMinutes > 0) activeDays++;
+          grandTotal += totalMinutes;
+          return {
+            dateStr: d.dateStr,
+            label: d.label,
+            fullLabel: d.fullLabel,
+            monthDay: d.monthDay,
+            isToday: d.isToday,
+            bySubject,
+            totalMinutes,
+          };
+        });
+
+        const jsDay = todayDate.getDay();
+        const elapsedDays = jsDay === 0 ? 7 : jsDay;
+        const avgMinutes = Math.round(grandTotal / elapsedDays);
+
+        let topSubject = null;
+        let topMinutes = 0;
+        for (const subj of SUBJECTS) {
+          const mins = subjectTotals[subj.id];
+          if (mins > topMinutes) {
+            topMinutes = mins;
+            topSubject = subj;
+          }
+        }
+
+        return {
+          weekInfo,
+          dailySummaries,
+          subjectTotals,
+          grandTotal,
+          elapsedDays,
+          avgMinutes,
+          activeDays,
+          topSubject,
+          topMinutes,
+        };
+      }
+
+      /* =====================================================================
+       * 8. 헤더 및 탭 상태 렌더링
+       * ===================================================================== */
+      function renderHeaderAndTabs() {
+        const dateEl = document.getElementById('header-date-label');
+        if (dateEl) {
+          const todayObj = parseLocalDateStr(activeTodayStr);
+          const jsDay = todayObj.getDay();
+          const dayLabel = FULL_WEEKDAY_LABELS[jsDay === 0 ? 6 : jsDay - 1];
+          dateEl.textContent = `${todayObj.getFullYear()}년 ${todayObj.getMonth() + 1}월 ${todayObj.getDate()}일 ${dayLabel}`;
+        }
+
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          const tab = btn?.dataset?.tab;
+          if (!tab) return;
+          const isActive = tab === activeTab;
+          btn.setAttribute('aria-pressed', String(isActive));
+          btn.classList.toggle('bg-white', isActive);
+          btn.classList.toggle('dark:bg-slate-900', isActive);
+          btn.classList.toggle('text-slate-900', isActive);
+          btn.classList.toggle('dark:text-white', isActive);
+          btn.classList.toggle('shadow-sm', isActive);
+          btn.classList.toggle('text-slate-500', !isActive);
+          btn.classList.toggle('dark:text-slate-400', !isActive);
+        });
+
+        const dailyView = document.getElementById('view-daily');
+        const weeklyView = document.getElementById('view-weekly');
+        if (dailyView) dailyView.classList.toggle('hidden', activeTab !== 'daily');
+        if (weeklyView) weeklyView.classList.toggle('hidden', activeTab !== 'weekly');
+      }
+
+      /* =====================================================================
+       * 9. 매일 버전 (Daily View) 렌더링
+       * ===================================================================== */
+      function updateDailySummaryBar() {
+        const todayData = getTodayData();
+        const dark = isDarkMode();
+        const totalMinutes = getDayTotalMinutes(todayData);
+        const totalBoxes = Math.round(totalMinutes / MINUTES_PER_BOX);
+
+        const totalTimeEl = document.getElementById('daily-total-time');
+        const totalBoxesEl = document.getElementById('daily-total-boxes');
+        const ratioBarEl = document.getElementById('daily-ratio-bar');
+        const pillsEl = document.getElementById('daily-subject-pills');
+
+        if (totalTimeEl) totalTimeEl.textContent = formatDuration(totalMinutes);
+        if (totalBoxesEl) totalBoxesEl.textContent = `채운 칸 ${totalBoxes}개 · 칸 1개 = 30분`;
+
+        if (ratioBarEl) {
+          if (totalMinutes === 0) {
+            ratioBarEl.innerHTML = '';
+          } else {
+            ratioBarEl.innerHTML = SUBJECTS.map((subj) => {
+              const mins = getSubjectDayMinutes(todayData, subj.id);
+              if (mins === 0) return '';
+              const pct = (mins / totalMinutes) * 100;
+              return `<div class="h-full transition-all duration-300" style="width:${pct.toFixed(2)}%; background-color:${subj.color};" title="${escapeHtml(subj.name)}: ${formatDuration(mins)}"></div>`;
+            }).join('');
+          }
+        }
+
+        if (pillsEl) {
+          pillsEl.innerHTML = SUBJECTS.map((subj) => {
+            const mins = getSubjectDayMinutes(todayData, subj.id);
+            return `
+              <button
+                type="button"
+                data-scroll-subject="${subj.id}"
+                class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-bold transition-transform hover:-translate-y-0.5 active:scale-95 tabular-nums"
+                style="background-color:${dark ? subj.darkBg : subj.softBg}; border-color:${dark ? subj.darkBorder : subj.border}; color:${dark ? subj.textDark : subj.textLight};"
+              >
+                <span class="h-2.5 w-2.5 rounded-sm shrink-0" style="background-color:${subj.color};"></span>
+                <span>${escapeHtml(subj.name)}</span>
+                <span class="opacity-80">${formatCompactDuration(mins)}</span>
+              </button>
+            `;
+          }).join('');
+        }
+      }
+
+      function renderDailyView() {
+        const container = document.getElementById('daily-subjects-container');
+        if (!container) return;
+
+        const todayData = getTodayData();
+        const dark = isDarkMode();
+
+        container.innerHTML = SUBJECTS.map((subj) => {
+          const subjTasks = todayData.subjects[subj.id] || [];
+          const subjMinutes = getSubjectDayMinutes(todayData, subj.id);
+          const subjBoxes = Math.round(subjMinutes / MINUTES_PER_BOX);
+          const badgeBg = dark ? subj.darkBg : subj.softBg;
+          const badgeBorder = dark ? subj.darkBorder : subj.border;
+          const badgeText = dark ? subj.textDark : subj.textLight;
+
+          const taskRowsHtml = subjTasks.map((task, tIdx) => {
+            const taskMinutes = getTaskMinutes(task);
+            const boxesHtml = task.boxes.map((checked, bIdx) => {
+              const gapClass = (bIdx + 1) % 2 === 0 && bIdx < BOXES_PER_TASK - 1 ? 'hour-gap' : '';
+              const bg = checked ? subj.color : (dark ? '#0F172A' : '#F8FAFC');
+              const border = checked ? subj.color : (dark ? '#334155' : '#CBD5E1');
+              const shadow = checked ? `0 2px 6px -1px ${hexToRgba(subj.color, 0.45)}` : 'none';
+
+              return `
+                <button
+                  type="button"
+                  data-subject="${subj.id}"
+                  data-task="${tIdx}"
+                  data-box="${bIdx}"
+                  class="time-box ${gapClass} flex items-center justify-center rounded-lg border-[1.5px] focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+                  style="background-color:${bg}; border-color:${border}; box-shadow:${shadow};"
+                  aria-pressed="${checked}"
+                  aria-label="${escapeHtml(subj.name)} 임무 ${tIdx + 1} · ${(bIdx + 1) * MINUTES_PER_BOX}분"
+                  title="${(bIdx + 1) * MINUTES_PER_BOX}분"
+                >
+                  <svg class="box-check h-3.5 w-3.5 text-white transition-opacity duration-100 ${checked ? 'opacity-100' : 'opacity-0'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                  </svg>
+                </button>
+              `;
+            }).join('');
+
+            return `
+              <div class="rounded-2xl border border-slate-200/75 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/35 p-3 sm:p-3.5 transition-colors hover:border-slate-300 dark:hover:border-slate-700">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-4">
+                  <!-- 임무 입력 영역 -->
+                  <div class="flex items-center gap-2.5 flex-1 min-w-0">
+                    <span
+                      class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[11px] font-extrabold text-white"
+                      style="background-color:${subj.color};"
+                    >${tIdx + 1}</span>
+                    <input
+                      type="text"
+                      data-subject="${subj.id}"
+                      data-task="${tIdx}"
+                      value="${escapeHtml(task.text)}"
+                      placeholder="${escapeHtml(subj.name)} 임무 ${tIdx + 1} 입력..."
+                      class="task-input flex-1 min-w-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm font-medium text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                      aria-label="${escapeHtml(subj.name)} 임무 ${tIdx + 1} 내용"
+                    />
+                    <!-- 모바일/태블릿용 임무 시간 표시 -->
+                    <span
+                      id="task-time-mobile-${subj.id}-${tIdx}"
+                      class="lg:hidden shrink-0 min-w-[46px] text-right text-xs font-bold tabular-nums"
+                      style="color:${taskMinutes > 0 ? badgeText : (dark ? '#64748B' : '#94A3B8')};"
+                    >${formatCompactDuration(taskMinutes)}</span>
+                  </div>
+
+                  <!-- 30분 단위 정사각형 4칸 -->
+                  <div class="flex items-center gap-2.5 lg:gap-3 shrink-0">
+                    <div class="box-pair-grid w-auto" role="group" aria-label="${escapeHtml(subj.name)} 임무 ${tIdx + 1} 30분 체크 칸 4개">
+                      ${boxesHtml}
+                    </div>
+                    <!-- 데스크톱용 임무 시간 표시 -->
+                    <span
+                      id="task-time-desktop-${subj.id}-${tIdx}"
+                      class="hidden lg:inline-block w-14 shrink-0 text-right text-xs font-bold tabular-nums"
+                      style="color:${taskMinutes > 0 ? badgeText : (dark ? '#64748B' : '#94A3B8')};"
+                    >${formatCompactDuration(taskMinutes)}</span>
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+          return `
+            <article
+              id="subject-card-${subj.id}"
+              class="scroll-mt-24 overflow-hidden rounded-3xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-soft"
+            >
+              <!-- 상단 과목 고유 색상 바 -->
+              <div class="h-1.5 w-full" style="background-color:${subj.color};"></div>
+
+              <div class="p-4 sm:p-5">
+                <!-- 과목 헤더 -->
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+                  <div class="flex items-center gap-2.5">
+                    <span class="h-3.5 w-3.5 rounded-md shadow-xs shrink-0" style="background-color:${subj.color};"></span>
+                    <h2 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">${escapeHtml(subj.name)}</h2>
+                  </div>
+
+                  <div
+                    id="subject-badge-${subj.id}"
+                    class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold tabular-nums"
+                    style="background-color:${badgeBg}; border-color:${badgeBorder}; color:${badgeText};"
+                  >
+                    <span id="subject-time-${subj.id}">${formatDuration(subjMinutes)}</span>
+                    <span class="opacity-50">·</span>
+                    <span id="subject-boxes-${subj.id}">${subjBoxes}칸</span>
+                  </div>
+                </div>
+
+                <!-- 데스크톱 1~2시간 보조 눈금 -->
+                <div class="hidden lg:flex items-center justify-end pr-[5.2rem] mb-1.5 select-none">
+                  <div class="flex items-center" style="gap:0.375rem;">
+                    <span class="inline-block text-center text-[10px] font-semibold text-slate-400 dark:text-slate-500 tabular-nums" style="width:4.375rem; margin-right:0.5rem;">1시간</span>
+                    <span class="inline-block text-center text-[10px] font-semibold text-slate-400 dark:text-slate-500 tabular-nums" style="width:4.375rem;">2시간</span>
+                  </div>
+                </div>
+
+                <!-- 임무 3줄 -->
+                <div class="space-y-2.5">
+                  ${taskRowsHtml}
+                </div>
+
+                <!-- 모바일/태블릿용 안내 힌트 -->
+                <p class="mt-2.5 lg:hidden text-[11px] font-medium text-slate-400 dark:text-slate-500 text-right">
+                  한 칸 = 30분 · 총 4칸 (임무당 최대 2시간)
+                </p>
+              </div>
+            </article>
+          `;
+        }).join('');
+
+        updateDailySummaryBar();
+      }
+
+      /**
+       * 정사각형 칸 1개를 토글한 뒤 전체 DOM을 다시 그리지 않고
+       * 필요한 요소만 가볍고 매끄럽게 갱신합니다.
+       */
+      function setBoxState(subjectId, taskIdx, boxIdx, nextVal, withPop = true) {
+        const subj = SUBJECTS.find((s) => s.id === subjectId);
+        if (!subj) return;
+
+        const todayData = getTodayData();
+        const task = todayData.subjects[subjectId]?.[taskIdx];
+        if (!task || boxIdx < 0 || boxIdx >= BOXES_PER_TASK) return;
+        if (task.boxes[boxIdx] === nextVal) return;
+
+        task.boxes[boxIdx] = nextVal;
+        saveStore();
+
+        const dark = isDarkMode();
+        const badgeText = dark ? subj.textDark : subj.textLight;
+
+        // 해당 칸 버튼 스타일 즉시 갱신
+        const btn = document.querySelector(`.time-box[data-subject="${subjectId}"][data-task="${taskIdx}"][data-box="${boxIdx}"]`);
+        if (btn) {
+          btn.setAttribute('aria-pressed', String(nextVal));
+          btn.style.backgroundColor = nextVal ? subj.color : (dark ? '#0F172A' : '#F8FAFC');
+          btn.style.borderColor = nextVal ? subj.color : (dark ? '#334155' : '#CBD5E1');
+          btn.style.boxShadow = nextVal ? `0 2px 6px -1px ${hexToRgba(subj.color, 0.45)}` : 'none';
+
+          const dot = btn.querySelector('.box-check');
+          if (dot) {
+            dot.classList.toggle('opacity-100', nextVal);
+            dot.classList.toggle('opacity-0', !nextVal);
+          }
+
+          if (withPop) {
+            btn.classList.remove('box-pop');
+            void btn.offsetWidth; // 리플로우 유도하여 애니메이션 재실행
+            btn.classList.add('box-pop');
+          }
+        }
+
+        // 해당 임무 시간 라벨 갱신
+        const taskMinutes = getTaskMinutes(task);
+        const taskTimeText = formatCompactDuration(taskMinutes);
+        const taskColor = taskMinutes > 0 ? badgeText : (dark ? '#64748B' : '#94A3B8');
+
+        ['mobile', 'desktop'].forEach((mode) => {
+          const el = document.getElementById(`task-time-${mode}-${subjectId}-${taskIdx}`);
+          if (el) {
+            el.textContent = taskTimeText;
+            el.style.color = taskColor;
+          }
+        });
+
+        // 해당 과목 합계 배지 갱신
+        const subjMinutes = getSubjectDayMinutes(todayData, subjectId);
+        const subjTimeEl = document.getElementById(`subject-time-${subjectId}`);
+        const subjBoxesEl = document.getElementById(`subject-boxes-${subjectId}`);
+        if (subjTimeEl) subjTimeEl.textContent = formatDuration(subjMinutes);
+        if (subjBoxesEl) subjBoxesEl.textContent = `${Math.round(subjMinutes / MINUTES_PER_BOX)}칸`;
+
+        // 상단 오늘 총 요약 갱신
+        updateDailySummaryBar();
+      }
+
+      /* =====================================================================
+       * 10. 주 버전 (Weekly View) 렌더링
+       * ===================================================================== */
+      function renderWeeklyInspector(stats, dateStr) {
+        const inspector = document.getElementById('weekly-chart-inspector');
+        const target = stats.dailySummaries.find((d) => d.dateStr === dateStr);
+        if (!target) {
+          inspector.innerHTML = `<span class="text-slate-500 dark:text-slate-400">요일 막대 위에 마우스를 올리거나 클릭하면 과목별 세부 시간을 확인할 수 있어요.</span>`;
+          return;
+        }
+
+        const dark = isDarkMode();
+        const chips = SUBJECTS.map((subj) => {
+          const mins = target.bySubject[subj.id];
+          if (mins === 0) return '';
+          return `
+            <span class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold tabular-nums"
+              style="background-color:${dark ? subj.darkBg : subj.softBg}; border-color:${dark ? subj.darkBorder : subj.border}; color:${dark ? subj.textDark : subj.textLight};">
+              <span class="h-2 w-2 rounded-full" style="background-color:${subj.color};"></span>
+              <span>${escapeHtml(subj.name)}</span>
+              <span>${formatCompactDuration(mins)}</span>
+            </span>
+          `;
+        }).join('');
+
+        inspector.innerHTML = `
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-extrabold text-slate-800 dark:text-slate-100 tabular-nums">${target.monthDay} (${target.label})</span>
+            <span class="rounded-full bg-slate-200/80 dark:bg-slate-700 px-2.5 py-0.5 text-xs font-extrabold text-slate-700 dark:text-slate-200 tabular-nums">총 ${formatDuration(target.totalMinutes)}</span>
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${chips || '<span class="text-xs text-slate-400 dark:text-slate-500">기록된 학습 시간이 없습니다.</span>'}
+            </div>
+          </div>
+          <button type="button" data-open-day="${target.dateStr}" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline shrink-0">상세 보기 →</button>
+        `;
+      }
+
+      function renderWeeklyView() {
+        const stats = getWeeklyStats();
+        const dark = isDarkMode();
+
+        // KPI 카드 채우기
+        document.getElementById('weekly-range-label').textContent = stats.weekInfo.rangeLabel;
+        document.getElementById('weekly-grand-total').textContent = formatDuration(stats.grandTotal);
+        document.getElementById('weekly-days-badge').textContent = `${stats.elapsedDays}일 경과`;
+        document.getElementById('weekly-daily-avg').textContent = formatDuration(stats.avgMinutes);
+        document.getElementById('weekly-active-days').textContent = `학습한 날: ${stats.activeDays}일 / 7일`;
+
+        const topEl = document.getElementById('weekly-top-subject');
+        if (stats.topSubject && stats.topMinutes > 0) {
+          const s = stats.topSubject;
+          const pct = stats.grandTotal > 0 ? Math.round((stats.topMinutes / stats.grandTotal) * 100) : 0;
+          topEl.innerHTML = `
+            <div class="flex items-center gap-2.5">
+              <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl text-white font-extrabold text-sm shadow-sm" style="background-color:${s.color};">${escapeHtml(s.name.charAt(0))}</span>
+              <div class="min-w-0">
+                <p class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white truncate">${escapeHtml(s.name)}</p>
+                <p class="text-xs font-bold tabular-nums" style="color:${dark ? s.textDark : s.textLight};">${formatDuration(stats.topMinutes)} · 전체의 ${pct}%</p>
+              </div>
+            </div>
+          `;
+        } else {
+          topEl.innerHTML = `<p class="text-lg font-bold text-slate-400 dark:text-slate-500">아직 기록이 없어요</p>`;
+        }
+
+        // 차트 범례
+        document.getElementById('weekly-chart-legend').innerHTML = SUBJECTS.map((subj) => `
+          <span class="inline-flex items-center gap-1.5 rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-2.5 py-1 text-[11px] font-bold text-slate-700 dark:text-slate-200">
+            <span class="h-2.5 w-2.5 rounded-sm shrink-0" style="background-color:${subj.color};"></span>
+            <span>${escapeHtml(subj.name)}</span>
+          </span>
+        `).join('');
+
+        // Y축 최대값 계산 (최소 4시간, 2시간 단위 올림)
+        const maxDayMins = Math.max(0, ...stats.dailySummaries.map((d) => d.totalMinutes));
+        const maxScaleHours = Math.max(4, Math.ceil((maxDayMins / 60) / 2) * 2);
+        const maxScaleMins = maxScaleHours * 60;
+        const gridSteps = [1, 0.75, 0.5, 0.25, 0];
+
+        const chartWrapper = document.getElementById('weekly-chart-wrapper');
+        const chartHeightPx = 220;
+
+        const gridLinesHtml = gridSteps.map((ratio) => {
+          const hrs = Math.round(maxScaleHours * ratio * 10) / 10;
+          const bottomPct = ratio * 100;
+          return `
+            <div class="pointer-events-none absolute left-0 right-0 flex items-center" style="bottom:${bottomPct}%; transform:translateY(50%);">
+              <span class="w-9 shrink-0 pr-2 text-right text-[10px] font-semibold text-slate-400 dark:text-slate-500 tabular-nums">${hrs}h</span>
+              <div class="h-px flex-1 ${ratio === 0 ? 'bg-slate-300 dark:bg-slate-700' : 'border-t border-dashed border-slate-200 dark:border-slate-800'}"></div>
+            </div>
+          `;
+        }).join('');
+
+        const columnsHtml = stats.dailySummaries.map((day) => {
+          const nonZeroSubjects = SUBJECTS.filter((s) => day.bySubject[s.id] > 0);
+          const segmentsHtml = nonZeroSubjects.map((subj, idx) => {
+            const mins = day.bySubject[subj.id];
+            const pct = (mins / maxScaleMins) * 100;
+            const isTop = idx === nonZeroSubjects.length - 1;
+            const isBottom = idx === 0;
+            const radiusClass = isTop && isBottom
+              ? 'rounded-lg'
+              : isTop
+                ? 'rounded-t-lg'
+                : isBottom
+                  ? 'rounded-b-md'
+                  : '';
+
+            return `
+              <div
+                class="bar-segment w-full ${radiusClass} border-t border-white/25 dark:border-slate-900/35 first:border-t-0"
+                style="height:${pct.toFixed(2)}%; background-color:${subj.color};"
+                title="${day.monthDay}(${day.label}) · ${escapeHtml(subj.name)}: ${formatDuration(mins)}"
+              ></div>
+            `;
+          }).join('');
+
+          const totalTopLabel = day.totalMinutes > 0 ? formatHoursDecimal(day.totalMinutes) : '';
+          const todayRing = day.isToday
+            ? 'bg-indigo-50/70 dark:bg-indigo-950/30 ring-1 ring-indigo-200 dark:ring-indigo-800/70'
+            : 'hover:bg-slate-50 dark:hover:bg-slate-800/40';
+
+          return `
+            <button
+              type="button"
+              data-chart-day="${day.dateStr}"
+              class="chart-day-btn group flex flex-col items-center rounded-2xl px-1 pt-2 pb-1.5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 ${todayRing}"
+              aria-label="${day.monthDay} ${day.fullLabel} 총 ${formatDuration(day.totalMinutes)}"
+            >
+              <!-- 막대 영역 -->
+              <div class="relative flex w-full flex-col justify-end items-center" style="height:${chartHeightPx}px;">
+                ${totalTopLabel ? `<span class="mb-1 text-[10px] sm:text-xs font-extrabold tabular-nums text-slate-600 dark:text-slate-300 leading-none">${totalTopLabel}</span>` : ''}
+                <div class="flex h-full w-7 sm:w-11 md:w-12 flex-col-reverse justify-start overflow-hidden rounded-t-lg">
+                  ${segmentsHtml}
+                </div>
+              </div>
+
+              <!-- X축 요일 및 날짜 -->
+              <div class="mt-2.5 flex flex-col items-center gap-0.5">
+                <span class="inline-flex items-center gap-1 text-xs sm:text-sm font-extrabold ${day.isToday ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-700 dark:text-slate-200'}">
+                  ${day.label}
+                  ${day.isToday ? '<span class="rounded-full bg-indigo-600 dark:bg-indigo-500 px-1.5 py-0.2 text-[9px] font-bold text-white leading-4">오늘</span>' : ''}
+                </span>
+                <span class="text-[10px] sm:text-[11px] font-medium text-slate-400 dark:text-slate-500 tabular-nums">${day.monthDay}</span>
+              </div>
+            </button>
+          `;
+        }).join('');
+
+        chartWrapper.innerHTML = `
+          <div class="relative">
+            <!-- 수평 눈금 -->
+            <div class="relative ml-0" style="height:${chartHeightPx}px;">
+              ${gridLinesHtml}
+              <div class="relative z-10 grid grid-cols-7 gap-1 sm:gap-2 pl-9 h-full items-end">
+                ${columnsHtml}
+              </div>
+            </div>
+            <!-- X축 라벨 공간 확보용 여백 -->
+            <div class="h-14"></div>
+          </div>
+        `;
+
+        // 인스펙터 초기 표시 (오늘 또는 이전에 선택했던 요일)
+        if (!selectedInspectorDay || !stats.dailySummaries.some((d) => d.dateStr === selectedInspectorDay)) {
+          selectedInspectorDay = activeTodayStr;
+        }
+        renderWeeklyInspector(stats, selectedInspectorDay);
+
+        // 과목 × 요일 주간 시간표 렌더링
+        const tableEl = document.getElementById('weekly-table');
+        const headerCells = stats.weekInfo.days.map((d) => `
+          <th class="px-2 py-2.5 text-center font-bold whitespace-nowrap">
+            <button
+              type="button"
+              data-open-day="${d.dateStr}"
+              class="inline-flex flex-col items-center rounded-xl px-2.5 py-1 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800 ${d.isToday ? 'bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300' : 'text-slate-600 dark:text-slate-300'}"
+            >
+              <span class="text-xs sm:text-sm font-extrabold">${d.label}${d.isToday ? ' · 오늘' : ''}</span>
+              <span class="text-[10px] font-medium opacity-70 tabular-nums">${d.monthDay}</span>
+            </button>
+          </th>
+        `).join('');
+
+        const bodyRows = SUBJECTS.map((subj) => {
+          const dayCells = stats.dailySummaries.map((d) => {
+            const mins = d.bySubject[subj.id];
+            const ratio = Math.min(1, mins / 240); // 4시간 이상 시 가장 진한 음영
+            const alpha = mins === 0 ? 0 : (dark ? 0.14 + ratio * 0.28 : 0.08 + ratio * 0.2);
+            const bg = mins > 0 ? hexToRgba(subj.color, alpha) : 'transparent';
+            const color = mins > 0 ? (dark ? subj.textDark : subj.textLight) : (dark ? '#475569' : '#CBD5E1');
+
+            return `
+              <td class="px-1.5 py-1.5 text-center">
+                <div class="rounded-xl px-2 py-2 text-xs font-bold tabular-nums transition-colors" style="background-color:${bg}; color:${color};">
+                  ${formatCompactDuration(mins)}
+                </div>
+              </td>
+            `;
+          }).join('');
+
+          const subjTotal = stats.subjectTotals[subj.id];
+          return `
+            <tr class="bg-slate-50/60 dark:bg-slate-800/35">
+              <td class="rounded-l-2xl pl-3.5 pr-3 py-2.5 whitespace-nowrap">
+                <div class="flex items-center gap-2">
+                  <span class="h-3 w-3 rounded-sm shrink-0" style="background-color:${subj.color};"></span>
+                  <span class="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100">${escapeHtml(subj.name)}</span>
+                </div>
+              </td>
+              ${dayCells}
+              <td class="rounded-r-2xl px-3 py-2 text-right whitespace-nowrap">
+                <span class="inline-flex items-center justify-end rounded-xl px-2.5 py-1.5 text-xs font-extrabold tabular-nums text-white" style="background-color:${subjTotal > 0 ? subj.color : (dark ? '#334155' : '#CBD5E1')};">
+                  ${formatCompactDuration(subjTotal)}
+                </span>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        const totalFooterCells = stats.dailySummaries.map((d) => `
+          <td class="px-2 py-3 text-center text-xs sm:text-sm font-extrabold tabular-nums ${d.isToday ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-700 dark:text-slate-200'}">
+            ${formatCompactDuration(d.totalMinutes)}
+          </td>
+        `).join('');
+
+        tableEl.innerHTML = `
+          <thead>
+            <tr class="text-slate-500 dark:text-slate-400">
+              <th class="px-3.5 py-2 text-left text-xs font-bold">과목</th>
+              ${headerCells}
+              <th class="px-3 py-2 text-right text-xs font-bold whitespace-nowrap">주간 합계</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${bodyRows}
+          </tbody>
+          <tfoot>
+            <tr class="border-t border-slate-200 dark:border-slate-700">
+              <td class="px-3.5 py-3 text-xs sm:text-sm font-extrabold text-slate-700 dark:text-slate-200">일일 합계</td>
+              ${totalFooterCells}
+              <td class="px-3 py-3 text-right text-xs sm:text-sm font-extrabold tabular-nums text-slate-900 dark:text-white whitespace-nowrap">${formatCompactDuration(stats.grandTotal)}</td>
+            </tr>
+          </tfoot>
+        `;
+
+        // 과목별 주간 총 시간 및 비중 카드
+        const breakdownEl = document.getElementById('weekly-subject-breakdown');
+        breakdownEl.innerHTML = SUBJECTS.map((subj) => {
+          const mins = stats.subjectTotals[subj.id];
+          const boxes = Math.round(mins / MINUTES_PER_BOX);
+          const pct = stats.grandTotal > 0 ? Math.round((mins / stats.grandTotal) * 100) : 0;
+
+          return `
+            <div class="rounded-2xl border p-4 transition-all hover:shadow-soft"
+              style="background-color:${dark ? subj.darkBg : subj.softBg}; border-color:${dark ? subj.darkBorder : subj.border};">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="h-3 w-3 rounded-sm shrink-0" style="background-color:${subj.color};"></span>
+                  <h3 class="text-sm font-extrabold text-slate-900 dark:text-white truncate">${escapeHtml(subj.name)}</h3>
+                </div>
+                <span class="text-xs font-extrabold tabular-nums" style="color:${dark ? subj.textDark : subj.textLight};">${pct}%</span>
+              </div>
+
+              <div class="mt-2.5 flex items-baseline justify-between gap-2">
+                <p class="text-xl font-extrabold tabular-nums text-slate-900 dark:text-white">${formatDuration(mins)}</p>
+                <span class="text-[11px] font-semibold tabular-nums text-slate-500 dark:text-slate-400">총 ${boxes}칸</span>
+              </div>
+
+              <div class="mt-3 h-2 w-full overflow-hidden rounded-full bg-white/80 dark:bg-slate-900/60">
+                <div class="h-full rounded-full transition-all duration-300" style="width:${pct}%; background-color:${subj.color};"></div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      /* =====================================================================
+       * 11. 모달 렌더링 (요일 상세 기록 모달 & 초기화 확인 모달)
+       * ===================================================================== */
+      function openDayDetailModal(dateStr) {
+        const modal = document.getElementById('day-detail-modal');
+        const dateObj = parseLocalDateStr(dateStr);
+        const isToday = dateStr === activeTodayStr;
+        const jsDay = dateObj.getDay();
+        const label = FULL_WEEKDAY_LABELS[jsDay === 0 ? 6 : jsDay - 1];
+        const dayData = store.days[dateStr] || null;
+        const totalMinutes = getDayTotalMinutes(dayData);
+        const dark = isDarkMode();
+
+        document.getElementById('day-modal-title').textContent = `${dateObj.getMonth() + 1}월 ${dateObj.getDate()}일 ${label}${isToday ? ' (오늘)' : ''}`;
+        document.getElementById('day-modal-subtitle').textContent = `총 학습 시간 ${formatDuration(totalMinutes)} · 채운 칸 ${Math.round(totalMinutes / MINUTES_PER_BOX)}개`;
+
+        const body = document.getElementById('day-modal-body');
+        const subjectBlocks = SUBJECTS.map((subj) => {
+          const mins = getSubjectDayMinutes(dayData, subj.id);
+          const tasks = dayData?.subjects?.[subj.id] || [];
+          const activeTasks = tasks.filter((t) => (t.text && t.text.trim() !== '') || getTaskMinutes(t) > 0);
+          if (activeTasks.length === 0) return '';
+
+          const itemsHtml = activeTasks.map((t, idx) => {
+            const tm = getTaskMinutes(t);
+            const titleText = t.text && t.text.trim() !== '' ? escapeHtml(t.text.trim()) : `임무 ${idx + 1}`;
+            return `
+              <li class="flex items-center justify-between gap-3 rounded-xl bg-white/80 dark:bg-slate-900/60 px-3 py-2 text-xs sm:text-sm">
+                <span class="font-medium text-slate-700 dark:text-slate-200 truncate">${titleText}</span>
+                <span class="shrink-0 font-bold tabular-nums" style="color:${dark ? subj.textDark : subj.textLight};">${formatDuration(tm)}</span>
+              </li>
+            `;
+          }).join('');
+
+          return `
+            <div class="rounded-2xl border p-3.5" style="background-color:${dark ? subj.darkBg : subj.softBg}; border-color:${dark ? subj.darkBorder : subj.border};">
+              <div class="flex items-center justify-between gap-2 mb-2">
+                <div class="flex items-center gap-2">
+                  <span class="h-2.5 w-2.5 rounded-full" style="background-color:${subj.color};"></span>
+                  <span class="text-sm font-extrabold text-slate-900 dark:text-white">${escapeHtml(subj.name)}</span>
+                </div>
+                <span class="text-xs font-extrabold tabular-nums" style="color:${dark ? subj.textDark : subj.textLight};">${formatDuration(mins)}</span>
+              </div>
+              <ul class="space-y-1.5">${itemsHtml}</ul>
+            </div>
+          `;
+        }).join('');
+
+        body.innerHTML = subjectBlocks || `
+          <div class="py-12 text-center">
+            <p class="text-sm font-semibold text-slate-400 dark:text-slate-500">이 날짜에는 기록된 임무나 학습 시간이 없습니다.</p>
+          </div>
+        `;
+
+        const goTodayBtn = document.getElementById('btn-day-modal-go-today');
+        goTodayBtn.classList.toggle('hidden', !isToday);
+
+        modal.classList.remove('hidden');
+      }
+
+      function closeDayDetailModal() {
+        document.getElementById('day-detail-modal').classList.add('hidden');
+      }
+
+      function openResetModal() {
+        document.getElementById('reset-modal').classList.remove('hidden');
+      }
+
+      function closeResetModal() {
+        document.getElementById('reset-modal').classList.add('hidden');
+      }
+
+      /* =====================================================================
+       * 11-2. 기록 백업 / 병합 / 불러오기, 전체화면 및 다른 탭 실시간 동기화
+       * ===================================================================== */
+      function getStorageOriginLabel() {
+        try {
+          const origin = window.location.origin;
+          if (!origin || origin === 'null') {
+            return '현재 저장 위치: 격리된 미리보기 샌드박스 (iframe)';
+          }
+          if (window.location.protocol === 'file:') {
+            return '현재 저장 위치: 로컬 HTML 파일 (file://)';
+          }
+          return `현재 저장 위치: ${origin}`;
+        } catch {
+          return '현재 저장 위치: 확인 불가 (격리된 환경)';
+        }
+      }
+
+      function setSyncFeedback(message, isError = false) {
+        const el = document.getElementById('sync-feedback');
+        if (!el) return;
+        if (!message) {
+          el.classList.add('hidden');
+          el.textContent = '';
+          return;
+        }
+        el.textContent = message;
+        el.className = isError
+          ? 'mt-3 rounded-xl px-3 py-2 text-xs font-semibold bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800'
+          : 'mt-3 rounded-xl px-3 py-2 text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800';
+      }
+
+      function openSyncModal() {
+        document.getElementById('sync-origin-label').textContent = getStorageOriginLabel();
+        document.getElementById('sync-export-code').classList.add('hidden');
+        setSyncFeedback('');
+        document.getElementById('sync-modal').classList.remove('hidden');
+      }
+
+      function closeSyncModal() {
+        document.getElementById('sync-modal').classList.add('hidden');
+      }
+
+      function mergeDayData(baseDay, incomingDay) {
+        const merged = sanitizeDayData(baseDay);
+        const incoming = sanitizeDayData(incomingDay);
+        for (const subj of SUBJECTS) {
+          for (let t = 0; t < TASKS_PER_SUBJECT; t++) {
+            const baseTask = merged.subjects[subj.id][t];
+            const incTask = incoming.subjects[subj.id][t];
+            if (!baseTask.text.trim() && incTask.text.trim()) {
+              baseTask.text = incTask.text;
+            }
+            for (let b = 0; b < BOXES_PER_TASK; b++) {
+              baseTask.boxes[b] = Boolean(baseTask.boxes[b] || incTask.boxes[b]);
+            }
+          }
+        }
+        return merged;
+      }
+
+      function copyBackupCode() {
+        const exportBox = document.getElementById('sync-export-code');
+        const json = JSON.stringify(store);
+        exportBox.value = json;
+        exportBox.classList.remove('hidden');
+        exportBox.focus();
+        exportBox.select();
+        exportBox.setSelectionRange(0, json.length);
+
+        let copied = false;
+        try {
+          copied = document.execCommand('copy');
+        } catch {
+          copied = false;
+        }
+
+        if (copied) {
+          setSyncFeedback('기록 코드가 복사되었습니다. 다른 화면의 "백업 → 가져오기" 칸에 붙여넣어 주세요.', false);
+          showToast('기록 코드가 복사되었습니다.');
+        } else {
+          setSyncFeedback('자동 복사가 제한되어 코드를 선택해 두었습니다. Ctrl+C(또는 길게 눌러 복사) 해주세요.', true);
+        }
+      }
+
+      function downloadBackupJson() {
+        try {
+          const json = JSON.stringify(store, null, 2);
+          const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = `study-planner-${activeTodayStr}.json`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          setSyncFeedback('JSON 백업 파일 저장을 시작했습니다.', false);
+        } catch {
+          setSyncFeedback('이 화면에서는 파일 저장이 제한될 수 있습니다. "기록 코드 복사"를 이용해 주세요.', true);
+        }
+      }
+
+      function importBackupText(rawText, mode = 'merge') {
+        const trimmed = String(rawText ?? '').trim();
+        if (!trimmed) {
+          setSyncFeedback('가져올 기록 코드를 먼저 붙여넣거나 JSON 파일을 선택해 주세요.', true);
+          return;
+        }
+
+        let parsed = null;
+        try {
+          parsed = JSON.parse(trimmed);
+        } catch {
+          setSyncFeedback('올바른 JSON 기록 코드가 아닙니다. 복사한 코드를 다시 확인해 주세요.', true);
+          return;
+        }
+
+        if (!parsed || typeof parsed !== 'object' || !parsed.days || typeof parsed.days !== 'object') {
+          setSyncFeedback('학습 플래너 백업 형식이 아닙니다.', true);
+          return;
+        }
+
+        const weekInfo = getWeekInfo(parseLocalDateStr(activeTodayStr));
+        const incomingEntries = Object.entries(parsed.days).filter(
+          ([dateStr]) => /^\d{4}-\d{2}-\d{2}$/.test(dateStr) && dateStr >= weekInfo.mondayStr && dateStr <= weekInfo.sundayStr
+        );
+
+        if (incomingEntries.length === 0) {
+          setSyncFeedback('가져온 기록 중 이번 주(월~일)에 해당하는 날짜가 없습니다.', true);
+          return;
+        }
+
+        if (mode === 'overwrite') {
+          const nextDays = {};
+          for (const [dateStr, dayData] of incomingEntries) {
+            nextDays[dateStr] = sanitizeDayData(dayData);
+          }
+          if (!nextDays[activeTodayStr]) {
+            nextDays[activeTodayStr] = createEmptyDayData();
+          }
+          store = { weekStart: weekInfo.mondayStr, days: nextDays };
+        } else {
+          for (const [dateStr, dayData] of incomingEntries) {
+            store.days[dateStr] = mergeDayData(store.days[dateStr], dayData);
+          }
+          if (!store.days[activeTodayStr]) {
+            store.days[activeTodayStr] = createEmptyDayData();
+          }
+        }
+
+        saveStore();
+        renderAll();
+        document.getElementById('sync-import-code').value = '';
+        const msg = mode === 'overwrite'
+          ? `이번 주 ${incomingEntries.length}일치 기록으로 덮어썼습니다.`
+          : `이번 주 ${incomingEntries.length}일치 기록을 기존 기록과 병합했습니다.`;
+        setSyncFeedback(msg, false);
+        showToast(msg);
+      }
+
+      function updateFullscreenIcons() {
+        const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+        const expandIcon = document.getElementById('icon-fs-expand');
+        const compressIcon = document.getElementById('icon-fs-compress');
+        if (expandIcon) expandIcon.classList.toggle('hidden', isFs);
+        if (compressIcon) compressIcon.classList.toggle('hidden', !isFs);
+      }
+
+      function toggleInAppFullscreen() {
+        const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+        if (fsEl) {
+          const exit = document.exitFullscreen || document.webkitExitFullscreen;
+          if (exit) {
+            Promise.resolve(exit.call(document)).catch(() => {
+              showToast('전체화면 종료 중 문제가 발생했습니다.');
+            });
+          }
+          return;
+        }
+        const root = document.documentElement;
+        const enter = root.requestFullscreen || root.webkitRequestFullscreen;
+        if (!enter) {
+          showToast('이 화면에서는 자체 전체화면을 지원하지 않습니다. 백업 기능을 이용해 주세요.');
+          return;
+        }
+        try {
+          Promise.resolve(enter.call(root)).catch(() => {
+            showToast('미리보기 창 정책으로 자체 전체화면이 제한됩니다. 백업 버튼으로 기록을 옮기거나 파일을 저장해 열어보세요.');
+          });
+        } catch {
+          showToast('미리보기 창 정책으로 자체 전체화면이 제한됩니다. 백업 버튼으로 기록을 옮기거나 파일을 저장해 열어보세요.');
+        }
+      }
+
+      /**
+       * 같은 출처(같은 파일/URL)를 여러 탭으로 열었을 때
+       * 한쪽 탭의 변경 사항을 다른 탭에 즉시 반영합니다.
+       */
+      function handleStorageSync(e) {
+        if (e.key !== STORAGE_KEY || !e.newValue) return;
+        try {
+          const parsed = JSON.parse(e.newValue);
+          if (!parsed || typeof parsed !== 'object' || !parsed.days || typeof parsed.days !== 'object') return;
+          const weekInfo = getWeekInfo(parseLocalDateStr(activeTodayStr));
+          const nextDays = {};
+          for (const [dateStr, dayData] of Object.entries(parsed.days)) {
+            if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr) && dateStr >= weekInfo.mondayStr && dateStr <= weekInfo.sundayStr) {
+              nextDays[dateStr] = sanitizeDayData(dayData);
+            }
+          }
+          if (!nextDays[activeTodayStr]) {
+            nextDays[activeTodayStr] = createEmptyDayData();
+          }
+
+          const activeEl = document.activeElement;
+          const isTaskInput = activeEl && activeEl.classList.contains('task-input');
+          const focusMeta = isTaskInput
+            ? {
+                subject: activeEl.dataset.subject,
+                task: activeEl.dataset.task,
+                start: activeEl.selectionStart,
+                end: activeEl.selectionEnd,
+              }
+            : null;
+
+          store = { weekStart: weekInfo.mondayStr, days: nextDays };
+          renderAll();
+
+          if (focusMeta) {
+            const restored = document.querySelector(`.task-input[data-subject="${focusMeta.subject}"][data-task="${focusMeta.task}"]`);
+            if (restored) {
+              restored.focus();
+              try {
+                restored.setSelectionRange(focusMeta.start, focusMeta.end);
+              } catch {
+                // 무시
+              }
+            }
+          }
+          showToast('다른 창에서 변경된 기록을 반영했습니다.');
+        } catch {
+          // 무시
+        }
+      }
+
+      /* =====================================================================
+       * 12. 전체 렌더링 트리거
+       * ===================================================================== */
+      function renderAll() {
+        renderHeaderAndTabs();
+        if (activeTab === 'daily') {
+          renderDailyView();
+        } else {
+          renderWeeklyView();
+        }
+      }
+
+      /* =====================================================================
+       * 13. 이벤트 리스너 바인딩
+       * ===================================================================== */
+      function bindEvents() {
+        // 탭 전환 (매일 / 주)
+        document.querySelectorAll('.tab-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const next = btn.dataset.tab;
+            if (next === activeTab) return;
+            activeTab = next;
+            checkDateRollover();
+            renderAll();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          });
+        });
+
+        // 테마 전환
+        document.getElementById('btn-theme-toggle').addEventListener('click', toggleTheme);
+
+        // 자체 전체화면 전환 버튼
+        document.getElementById('btn-fullscreen').addEventListener('click', toggleInAppFullscreen);
+
+        // 백업 / 불러오기 모달
+        document.getElementById('btn-open-sync').addEventListener('click', openSyncModal);
+        document.getElementById('btn-close-sync').addEventListener('click', closeSyncModal);
+        document.getElementById('btn-sync-done').addEventListener('click', closeSyncModal);
+        document.getElementById('sync-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'sync-modal') closeSyncModal();
+        });
+        document.getElementById('btn-copy-backup').addEventListener('click', copyBackupCode);
+        document.getElementById('btn-download-backup').addEventListener('click', downloadBackupJson);
+        document.getElementById('btn-import-merge').addEventListener('click', () => {
+          importBackupText(document.getElementById('sync-import-code').value, 'merge');
+        });
+        document.getElementById('btn-import-overwrite').addEventListener('click', () => {
+          importBackupText(document.getElementById('sync-import-code').value, 'overwrite');
+        });
+        document.getElementById('input-import-file').addEventListener('change', (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            const text = typeof reader.result === 'string' ? reader.result : '';
+            document.getElementById('sync-import-code').value = text;
+            setSyncFeedback(`"${file.name}" 파일을 불러왔습니다. "기존과 병합" 또는 "덮어쓰기"를 눌러 적용하세요.`, false);
+          };
+          reader.onerror = () => {
+            setSyncFeedback('파일을 읽는 중 오류가 발생했습니다.', true);
+          };
+          reader.readAsText(file, 'utf-8');
+          e.target.value = '';
+        });
+
+        // 초기화 모달
+        document.getElementById('btn-open-reset').addEventListener('click', openResetModal);
+        document.getElementById('btn-close-reset').addEventListener('click', closeResetModal);
+        document.getElementById('reset-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'reset-modal') closeResetModal();
+        });
+
+        document.getElementById('btn-reset-today').addEventListener('click', () => {
+          store.days[activeTodayStr] = createEmptyDayData();
+          saveStore();
+          closeResetModal();
+          renderAll();
+          showToast('오늘의 기록이 초기화되었습니다.');
+        });
+
+        document.getElementById('btn-reset-week').addEventListener('click', () => {
+          const weekInfo = getWeekInfo(parseLocalDateStr(activeTodayStr));
+          store = {
+            weekStart: weekInfo.mondayStr,
+            days: {
+              [activeTodayStr]: createEmptyDayData(),
+            },
+          };
+          saveStore();
+          closeResetModal();
+          renderAll();
+          showToast('이번 주 전체 기록이 초기화되었습니다.');
+        });
+
+        // 요일 상세 모달 닫기 및 오늘로 이동
+        document.getElementById('btn-close-day-modal').addEventListener('click', closeDayDetailModal);
+        document.getElementById('btn-day-modal-ok').addEventListener('click', closeDayDetailModal);
+        document.getElementById('day-detail-modal').addEventListener('click', (e) => {
+          if (e.target.id === 'day-detail-modal') closeDayDetailModal();
+        });
+        document.getElementById('btn-day-modal-go-today').addEventListener('click', () => {
+          closeDayDetailModal();
+          activeTab = 'daily';
+          renderAll();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+
+        // ESC 키로 열린 모달 닫기
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            closeDayDetailModal();
+            closeResetModal();
+            closeSyncModal();
+          }
+        });
+
+        // 매일 보기: 상단 과목 칩 클릭 시 해당 과목 카드로 부드럽게 이동
+        document.getElementById('daily-subject-pills').addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-scroll-subject]');
+          if (!btn) return;
+          const card = document.getElementById(`subject-card-${btn.dataset.scrollSubject}`);
+          if (card) {
+            card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        });
+
+        // 매일 보기: 임무 텍스트 입력 즉시 자동 저장 (리렌더 없이 포커스 유지)
+        const dailyContainer = document.getElementById('daily-subjects-container');
+        dailyContainer.addEventListener('input', (e) => {
+          const input = e.target.closest('.task-input');
+          if (!input) return;
+          const subjectId = input.dataset.subject;
+          const taskIdx = Number(input.dataset.task);
+          const todayData = getTodayData();
+          if (todayData.subjects[subjectId]?.[taskIdx]) {
+            todayData.subjects[subjectId][taskIdx].text = input.value;
+            saveStore();
+          }
+        });
+
+        // 매일 보기: 30분 칸 클릭 토글 & 마우스 드래그 연속 채우기/지우기
+        dailyContainer.addEventListener('mousedown', (e) => {
+          if (e.button !== 0) return;
+          const boxBtn = e.target.closest('.time-box');
+          if (!boxBtn) return;
+
+          const subjectId = boxBtn.dataset.subject;
+          const taskIdx = Number(boxBtn.dataset.task);
+          const boxIdx = Number(boxBtn.dataset.box);
+          const current = getTodayData().subjects[subjectId]?.[taskIdx]?.boxes[boxIdx];
+          if (typeof current !== 'boolean') return;
+
+          const nextVal = !current;
+          dragState.active = true;
+          dragState.targetValue = nextVal;
+          dragState.subjectId = subjectId;
+          dragState.taskIndex = taskIdx;
+
+          // 클릭 직후 중복 click 이벤트와 충돌하지 않도록 flag 처리
+          boxBtn.dataset.handledByMouse = '1';
+          setBoxState(subjectId, taskIdx, boxIdx, nextVal, true);
+        });
+
+        dailyContainer.addEventListener('mouseover', (e) => {
+          if (!dragState.active) return;
+          const boxBtn = e.target.closest('.time-box');
+          if (!boxBtn) return;
+          if (boxBtn.dataset.subject !== dragState.subjectId || Number(boxBtn.dataset.task) !== dragState.taskIndex) {
+            return;
+          }
+          const boxIdx = Number(boxBtn.dataset.box);
+          setBoxState(dragState.subjectId, dragState.taskIndex, boxIdx, dragState.targetValue, true);
+        });
+
+        window.addEventListener('mouseup', () => {
+          dragState.active = false;
+          dragState.subjectId = null;
+          dragState.taskIndex = null;
+        });
+
+        // 터치 및 키보드(Enter/Space) 접근성용 click 이벤트
+        dailyContainer.addEventListener('click', (e) => {
+          const boxBtn = e.target.closest('.time-box');
+          if (!boxBtn) return;
+          if (boxBtn.dataset.handledByMouse === '1') {
+            delete boxBtn.dataset.handledByMouse;
+            return;
+          }
+          const subjectId = boxBtn.dataset.subject;
+          const taskIdx = Number(boxBtn.dataset.task);
+          const boxIdx = Number(boxBtn.dataset.box);
+          const current = getTodayData().subjects[subjectId]?.[taskIdx]?.boxes[boxIdx];
+          if (typeof current === 'boolean') {
+            setBoxState(subjectId, taskIdx, boxIdx, !current, true);
+          }
+        });
+
+        // 주간 보기: 막대 호버 시 인스펙터 업데이트 & 클릭 시 상세 모달 열기
+        const weeklySection = document.getElementById('view-weekly');
+        weeklySection.addEventListener('mouseover', (e) => {
+          const chartBtn = e.target.closest('[data-chart-day]');
+          if (!chartBtn) return;
+          const dStr = chartBtn.dataset.chartDay;
+          if (dStr !== selectedInspectorDay) {
+            selectedInspectorDay = dStr;
+            renderWeeklyInspector(getWeeklyStats(), dStr);
+          }
+        });
+
+        weeklySection.addEventListener('click', (e) => {
+          const openBtn = e.target.closest('[data-open-day]');
+          if (openBtn) {
+            openDayDetailModal(openBtn.dataset.openDay);
+            return;
+          }
+          const chartBtn = e.target.closest('[data-chart-day]');
+          if (chartBtn) {
+            const dStr = chartBtn.dataset.chartDay;
+            selectedInspectorDay = dStr;
+            renderWeeklyInspector(getWeeklyStats(), dStr);
+            openDayDetailModal(dStr);
+          }
+        });
+
+        // 자정 지나 탭 복귀 또는 장시간 유지 시 날짜 변경 자동 감지
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden) checkDateRollover();
+        });
+        setInterval(checkDateRollover, 20000);
+
+        // 같은 출처의 다른 탭과 실시간 동기화 및 전체화면 상태 반영
+        window.addEventListener('storage', handleStorageSync);
+        document.addEventListener('fullscreenchange', updateFullscreenIcons);
+        document.addEventListener('webkitfullscreenchange', updateFullscreenIcons);
+        updateFullscreenIcons();
+      }
+
+      /* =====================================================================
+       * 14. 앱 초기화 진입점
+       * ===================================================================== */
+      function init() {
+        initTheme();
+        loadAndPruneStore();
+        selectedInspectorDay = activeTodayStr;
+        bindEvents();
+        renderAll();
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>

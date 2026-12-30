@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>학습 플래너 · 매일 / 주</title>
+  <title>Brainless Study Planner · 매일 / 주</title>
 
   <!-- Tailwind CSS CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -147,6 +147,53 @@
     .tabular-nums {
       font-variant-numeric: tabular-nums;
     }
+
+    /* 백업 가져오기: JSON 파일을 끌어다 놓을 때 드롭 영역 강조 */
+    /* 칸이 늘어나도 맨 끝 칸 뒤에는 구분 간격을 두지 않음 */
+    .box-pair-grid .time-box:last-child {
+      margin-right: 0;
+    }
+
+    /* 완료 체크박스: 동그란 모양, 체크 시 과목 색으로 채움 */
+    .done-checkbox {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 1.375rem;
+      height: 1.375rem;
+      border-radius: 9999px;
+      border: 2px solid #CBD5E1;
+      background-color: transparent;
+      background-repeat: no-repeat;
+      background-position: center;
+      background-size: 70%;
+      cursor: pointer;
+      transition: background-color 0.15s, border-color 0.15s, transform 0.1s, opacity 0.15s;
+    }
+    .dark .done-checkbox { border-color: #475569; }
+    .done-checkbox:hover:not(:disabled) { border-color: var(--done-color); }
+    .done-checkbox:active:not(:disabled) { transform: scale(0.88); }
+    .done-checkbox:checked {
+      background-color: var(--done-color);
+      border-color: var(--done-color);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='20 6 9 17 4 12'/%3E%3C/svg%3E");
+    }
+    .done-checkbox:disabled { opacity: 0.4; cursor: not-allowed; }
+    .done-checkbox:focus-visible { outline: 2px solid #818CF8; outline-offset: 2px; }
+
+    /* 완료한 학습 목표: 취소선 + 흐리게 */
+    .task-input.task-done {
+      text-decoration: line-through;
+      opacity: 0.6;
+    }
+
+    #import-dropzone.dropzone-active {
+      border-color: #6366f1;
+      background-color: rgba(99, 102, 241, 0.1);
+    }
+    #import-dropzone.dropzone-active .dropzone-icon {
+      transform: translateY(-2px);
+      color: #6366f1;
+    }
   </style>
 </head>
 <body class="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 selection:bg-indigo-200 dark:selection:bg-indigo-900">
@@ -172,7 +219,7 @@
             </svg>
           </div>
           <div class="min-w-0">
-            <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight truncate">학습 플래너</h1>
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight leading-tight truncate"><span class="sm:hidden">무뇌플래너</span><span class="hidden sm:inline">Brainless Study Planner</span></h1>
             <p id="header-date-label" class="text-xs sm:text-[13px] font-medium text-slate-500 dark:text-slate-400 tabular-nums truncate"></p>
           </div>
         </div>
@@ -321,8 +368,23 @@
         <div id="daily-subject-pills" class="mt-4 flex flex-wrap gap-2"></div>
       </div>
 
-      <!-- 과목별 카드 리스트 (7개 과목) -->
+      <!-- 과목별 카드 리스트 (직접 추가한 과목) -->
       <div id="daily-subjects-container" class="space-y-4"></div>
+
+      <div id="daily-empty-state" class="hidden rounded-3xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-6 py-10 text-center">
+        <p class="text-sm font-bold text-slate-700 dark:text-slate-200">아직 추가한 과목이 없어요</p>
+        <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">아래 "과목 추가하기" 버튼으로 첫 과목을 만들어 보세요.</p>
+      </div>
+
+      <!-- 과목 추가 -->
+      <div id="subject-add-area">
+        <button type="button" id="btn-show-add-subject" class="w-full rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 py-4 text-sm font-bold text-slate-600 dark:text-slate-300 transition-colors hover:border-indigo-400 hover:text-indigo-600 dark:hover:text-indigo-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400">+ 과목 추가하기</button>
+        <div id="subject-add-form" class="hidden items-center gap-2 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-3">
+          <input type="text" id="input-subject-name" maxlength="20" placeholder="과목 이름 (예: 수학)" aria-label="새 과목 이름" class="flex-1 min-w-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm font-medium text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+          <button type="button" id="btn-confirm-add-subject" class="shrink-0 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400">추가</button>
+          <button type="button" id="btn-cancel-add-subject" class="shrink-0 rounded-xl px-3 py-2 text-sm font-bold text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400">취소</button>
+        </div>
+      </div>
     </section>
 
     <!-- ===================== 주 버전 (Weekly View) ===================== -->
@@ -438,7 +500,7 @@
         <button type="button" id="btn-reset-today" class="w-full flex items-center justify-between rounded-2xl border border-rose-200 dark:border-rose-900/70 bg-rose-50/70 dark:bg-rose-950/40 px-4 py-3.5 text-left hover:bg-rose-100/70 dark:hover:bg-rose-950/70 transition-colors">
           <div>
             <p class="text-sm font-bold text-rose-700 dark:text-rose-300">오늘 기록만 비우기</p>
-            <p class="text-xs text-rose-600/80 dark:text-rose-400/80 mt-0.5">오늘의 임무와 채운 칸을 초기화하고, 주간의 다른 요일은 유지합니다.</p>
+            <p class="text-xs text-rose-600/80 dark:text-rose-400/80 mt-0.5">오늘의 학습 목표와 채운 칸을 초기화하고, 주간의 다른 요일은 유지합니다.</p>
           </div>
           <svg class="h-5 w-5 shrink-0 text-rose-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"></polyline></svg>
         </button>
@@ -493,11 +555,27 @@
       </div>
 
       <!-- 2. 불러오기 / 병합 -->
-      <div class="mt-3.5 rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/40 p-4 space-y-2.5">
+      <div id="sync-import-card" class="mt-3.5 rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/70 dark:bg-slate-800/40 p-4 space-y-2.5">
         <div class="flex items-center justify-between gap-2">
           <h4 class="text-sm font-extrabold text-slate-800 dark:text-slate-100">2. 다른 화면 기록 가져오기</h4>
           <label for="input-import-file" class="cursor-pointer text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline">파일 선택</label>
           <input type="file" id="input-import-file" accept=".json,application/json" class="hidden" />
+        </div>
+        <!-- JSON 파일 드래그 앤 드롭 영역 (클릭, Enter, Space 로도 파일 선택 가능) -->
+        <div
+          id="import-dropzone"
+          role="button"
+          tabindex="0"
+          aria-label="JSON 백업 파일을 끌어다 놓거나 눌러서 선택"
+          class="flex flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-950 px-3 py-5 text-center cursor-pointer transition-colors hover:border-indigo-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+        >
+          <svg class="dropzone-icon h-6 w-6 text-slate-400 dark:text-slate-500 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+          </svg>
+          <p id="dropzone-title" class="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200">JSON 백업 파일을 여기에 끌어다 놓으세요</p>
+          <p class="text-[11px] text-slate-500 dark:text-slate-400">또는 눌러서 파일 선택 (.json)</p>
         </div>
         <textarea id="sync-import-code" rows="3" placeholder="다른 화면에서 복사한 기록 코드를 여기에 붙여넣으세요..." class="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 p-2.5 text-xs font-mono text-slate-800 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-400" aria-label="가져올 기록 코드 입력"></textarea>
         <div class="flex flex-wrap gap-2">
@@ -520,8 +598,24 @@
 
   <!-- 푸터 안내 -->
   <footer class="border-t border-slate-200/70 dark:border-slate-800/70 bg-white/60 dark:bg-slate-900/50 py-5 text-center text-xs text-slate-500 dark:text-slate-400 px-4">
-    <p>모든 기록은 현재 브라우저에 자동 저장되며, 이번 주(월~일) 동안 유지됩니다. 칸 1개는 30분(임무당 최대 2시간)을 의미합니다.</p>
+    <p>제작자에 대한 자세한 정보는 <a href="https://github.com/s2510423" target="_blank" rel="noopener noreferrer" class="font-semibold text-indigo-600 dark:text-indigo-400 underline underline-offset-2 hover:text-indigo-500">이 링크를 참고하십시오.</a></p>
   </footer>
+
+  <!-- 하루 6시간 도달 배너 -->
+  <div id="overstudy-banner" class="hidden fixed top-4 left-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 cursor-pointer whitespace-pre-line rounded-2xl bg-rose-600 px-5 py-4 text-center text-base font-extrabold text-white shadow-xl" role="alert" aria-live="assertive" title="눌러서 닫기"></div>
+
+  <!-- 과목 삭제 확인 배너 -->
+  <div id="confirm-banner" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4" role="alertdialog" aria-modal="true" aria-labelledby="confirm-banner-title">
+    <div class="w-full max-w-sm rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 shadow-xl">
+      <p id="confirm-banner-title" class="text-sm font-extrabold text-slate-900 dark:text-white">정말로 삭제하시겠습니까?</p>
+      <p id="confirm-banner-target" class="mt-1 text-sm font-semibold text-slate-700 dark:text-slate-200 break-words"></p>
+      <p id="confirm-banner-warn" class="mt-2 text-xs text-rose-600 dark:text-rose-400">이 과목에 적은 학습 목표와 학습 시간 기록도 모두 삭제됩니다.</p>
+      <div class="mt-4 flex justify-end gap-2">
+        <button type="button" id="btn-confirm-cancel" class="rounded-xl px-4 py-2 text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400">취소</button>
+        <button type="button" id="btn-confirm-ok" class="rounded-xl bg-rose-600 px-4 py-2 text-sm font-bold text-white hover:bg-rose-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-400">삭제</button>
+      </div>
+    </div>
+  </div>
 
   <script>
     (() => {
@@ -530,19 +624,21 @@
       /* =====================================================================
        * 1. 상수 및 과목 팔레트 정의
        *    각 과목은 서로 뚜렷이 구분되는 고유 색상을 가지며,
-       *    임무 3개와 주간 그래프/표 전체에 동일한 과목 색상이 일관되게 사용됩니다.
+       *    학습 목표 3개와 주간 그래프/표 전체에 동일한 과목 색상이 일관되게 사용됩니다.
        * ===================================================================== */
       const STORAGE_KEY = 'study_planner_data_v1';
       const THEME_KEY = 'study_planner_theme_v1';
-      const TASKS_PER_SUBJECT = 3;
-      const BOXES_PER_TASK = 4; // 4칸 * 30분 = 2시간
+      const MAX_TASKS_PER_SUBJECT = 30; // 과목당 학습 목표 최대 개수
+      const BOXES_PER_TASK = 4; // 기본으로 보이는 칸 수 (모두 채우면 오른쪽에 한 칸씩 추가)
+      const MAX_BOXES_PER_DAY = 48; // 하루 전체 최대 24시간 (30분 × 48칸)
+      const MAX_BOXES_PER_TASK = MAX_BOXES_PER_DAY; // 학습 목표 하나도 최대 24시간
       const MINUTES_PER_BOX = 30;
 
       const WEEKDAY_LABELS = ['월', '화', '수', '목', '금', '토', '일'];
       const FULL_WEEKDAY_LABELS = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일', '일요일'];
 
       // 7개 과목 고유 팔레트 (라이트/다크 모드 명도 대비 최적화)
-      const SUBJECTS = [
+      const SUBJECT_PRESETS = [
         {
           id: 'prob',
           name: '확통',
@@ -622,6 +718,9 @@
         },
       ];
 
+      // 사용자가 추가한 과목 목록 (store.subjectList 로 저장, 색상은 프리셋 팔레트에서 배정)
+      let SUBJECTS = [];
+
       // 기존 저장 데이터의 과목 키가 달랐을 경우를 대비한 호환 매핑
       const LEGACY_SUBJECT_ALIASES = {
         prob: ['prob_stat', 'probability'],
@@ -639,7 +738,7 @@
       let activeTab = 'daily';
       let activeTodayStr = '';
       let selectedInspectorDay = '';
-      let store = { weekStart: '', days: {} };
+      let store = { weekStart: '', subjectList: [], days: {} };
       const dragState = {
         active: false,
         targetValue: false,
@@ -806,12 +905,196 @@
       function createEmptyDayData() {
         const subjects = {};
         for (const subj of SUBJECTS) {
-          subjects[subj.id] = Array.from({ length: TASKS_PER_SUBJECT }, () => ({
-            text: '',
-            boxes: Array(BOXES_PER_TASK).fill(false),
-          }));
+          subjects[subj.id] = createEmptyTasks();
         }
         return { subjects };
+      }
+
+      // 하루 합계가 24시간을 넘으면 뒤쪽(과목·목표 순서) 기록부터 잘라냅니다. (저장/가져오기/병합 시 적용)
+      function clampDayBoxes(day) {
+        let remaining = MAX_BOXES_PER_DAY;
+        for (const subj of SUBJECTS) {
+          for (const task of day.subjects[subj.id] || []) {
+            const n = Math.min(getFilledCount(task), MAX_BOXES_PER_TASK, remaining);
+            task.boxes = Array(n).fill(true);
+            remaining -= n;
+          }
+        }
+        return day;
+      }
+
+      // boxes 는 '왼쪽부터 채운 칸'만 true 로 담는 배열입니다. (길이 = 채운 칸 수)
+      function getFilledCount(task) {
+        return task && Array.isArray(task.boxes) ? task.boxes.filter(Boolean).length : 0;
+      }
+
+      // 기본 4칸, 보이는 칸을 모두 채우면 한 칸 더 보여줍니다.
+      function getDisplayBoxCount(task) {
+        const filled = getFilledCount(task);
+        if (filled >= MAX_BOXES_PER_TASK) return MAX_BOXES_PER_TASK;
+        return filled >= BOXES_PER_TASK ? filled + 1 : BOXES_PER_TASK;
+      }
+
+      function createEmptyTask() {
+        return { text: '', done: false, boxes: [] };
+      }
+
+      function createEmptyTasks() {
+        return [];
+      }
+
+      function isTaskUsed(task) {
+        return Boolean(task && ((typeof task.text === 'string' && task.text.trim()) || task.done === true || (Array.isArray(task.boxes) && task.boxes.some(Boolean))));
+      }
+
+      // 개수 상한을 지키고, 목표 글자가 없는 행은 완료 표시를 해제합니다.
+      function normalizeTasks(tasks) {
+        const list = tasks.slice(0, MAX_TASKS_PER_SUBJECT);
+        list.forEach((t) => { if (t.done && !String(t.text || '').trim()) t.done = false; });
+        return list;
+      }
+
+      // 저장/가져오기 때: 끝에 남은 빈 행(글자·체크·완료 모두 없음)은 정리합니다.
+      function trimTrailingEmpty(list) {
+        while (list.length > 0 && !isTaskUsed(list[list.length - 1])) list.pop();
+        return list;
+      }
+
+      function removeTaskRow(subjectId, taskIdx) {
+        const tasks = getTodayData().subjects[subjectId];
+        if (!tasks || !tasks[taskIdx]) return;
+        tasks.splice(taskIdx, 1);
+        saveStore();
+        renderAll();
+      }
+
+      // 삭제 확인 배너 (과목 삭제 / 학습 목표 행 삭제 공용)
+      let pendingDelete = null;
+
+      function openDeleteConfirm(targetText, warnText, onConfirm) {
+        pendingDelete = onConfirm;
+        document.getElementById('confirm-banner-target').textContent = targetText;
+        document.getElementById('confirm-banner-warn').textContent = warnText;
+        document.getElementById('confirm-banner').classList.remove('hidden');
+        document.getElementById('btn-confirm-cancel').focus();
+      }
+
+      function closeDeleteConfirm() {
+        pendingDelete = null;
+        document.getElementById('confirm-banner').classList.add('hidden');
+      }
+
+      function openDeleteSubjectConfirm(subjectId) {
+        const subj = SUBJECTS.find((x) => x.id === subjectId);
+        if (!subj) return;
+        openDeleteConfirm(
+          `대상: ${subj.name}`,
+          '이 과목에 적은 학습 목표와 학습 시간 기록도 모두 삭제됩니다.',
+          () => {
+            removeSubject(subjectId);
+            renderAll();
+          }
+        );
+      }
+
+      function openDeleteTaskConfirm(subjectId, taskIdx) {
+        const subj = SUBJECTS.find((x) => x.id === subjectId);
+        const task = getTodayData().subjects[subjectId]?.[taskIdx];
+        if (!subj || !task) return;
+        const label = task.text.trim() || `학습 목표 ${taskIdx + 1}`;
+        openDeleteConfirm(
+          `대상: ${subj.name} · ${label}`,
+          '이 학습 목표와 체크한 학습 시간 기록이 삭제됩니다.',
+          () => removeTaskRow(subjectId, taskIdx)
+        );
+      }
+
+      // "학습 목표 추가" 버튼: 빈 행 하나를 맨 아래에 붙이고 입력칸에 포커스 (다른 행은 다시 그리지 않음)
+      function addTaskRow(subjectId) {
+        const subj = SUBJECTS.find((x) => x.id === subjectId);
+        const tasks = getTodayData().subjects[subjectId];
+        const list = document.getElementById(`task-list-${subjectId}`);
+        if (!subj || !tasks || !list) return;
+        if (tasks.length >= MAX_TASKS_PER_SUBJECT) {
+          showToast(`학습 목표는 과목당 최대 ${MAX_TASKS_PER_SUBJECT}개까지 추가할 수 있어요.`);
+          return;
+        }
+        const newTask = createEmptyTask();
+        tasks.push(newTask);
+        const dark = isDarkMode();
+        list.insertAdjacentHTML('beforeend', buildTaskRowHtml(subj, newTask, tasks.length - 1, dark, dark ? subj.textDark : subj.textLight));
+        list.lastElementChild?.querySelector('.task-input')?.focus();
+      }
+
+      function makeSubject(entry) {
+        const preset = SUBJECT_PRESETS[entry.colorIndex % SUBJECT_PRESETS.length];
+        return { ...preset, id: entry.id, name: entry.name, colorIndex: entry.colorIndex };
+      }
+
+      function rebuildSubjects() {
+        SUBJECTS = store.subjectList.map(makeSubject);
+      }
+
+      function ensureSubjectsInAllDays() {
+        for (const day of Object.values(store.days)) {
+          for (const subj of SUBJECTS) {
+            if (!Array.isArray(day.subjects[subj.id])) day.subjects[subj.id] = createEmptyTasks();
+          }
+        }
+      }
+
+      // 저장된/가져온 과목 목록 정제 (배열이 아니면 null)
+      function sanitizeSubjectList(raw) {
+        if (!Array.isArray(raw)) return null;
+        const seen = new Set();
+        const list = [];
+        for (const item of raw) {
+          if (!item || typeof item.id !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(item.id) || seen.has(item.id)) continue;
+          const name = typeof item.name === 'string' ? item.name.trim().slice(0, 20) : '';
+          if (!name) continue;
+          const colorIndex = Number.isInteger(item.colorIndex) && item.colorIndex >= 0 ? item.colorIndex : list.length;
+          seen.add(item.id);
+          list.push({ id: item.id, name, colorIndex });
+        }
+        return list;
+      }
+
+      // 과목 목록이 없던 예전 데이터: 기록이 남아 있는 기본 과목만 목록으로 옮겨 기록을 보존
+      function deriveLegacySubjectList(rawDays) {
+        const list = [];
+        SUBJECT_PRESETS.forEach((preset, idx) => {
+          const used = Object.values(rawDays || {}).some((day) => {
+            const subjMap = day && typeof day === 'object' ? day.subjects : null;
+            if (!subjMap || typeof subjMap !== 'object') return false;
+            const tasks = Array.isArray(subjMap[preset.id]) ? subjMap[preset.id] : findLegacyTasks(subjMap, preset.id);
+            return Array.isArray(tasks) && tasks.some((t) => t && ((typeof t.text === 'string' && t.text.trim()) || (Array.isArray(t.boxes) && t.boxes.some(Boolean))));
+          });
+          if (used) list.push({ id: preset.id, name: preset.name, colorIndex: idx });
+        });
+        return list;
+      }
+
+      function addSubject(name) {
+        const clean = String(name || '').trim().slice(0, 20);
+        if (!clean) { showToast('과목 이름을 입력해 주세요.'); return null; }
+        if (store.subjectList.some((x) => x.name === clean)) { showToast('이미 같은 이름의 과목이 있습니다.'); return null; }
+        const used = new Set(store.subjectList.map((x) => x.colorIndex % SUBJECT_PRESETS.length));
+        let colorIndex = 0;
+        while (used.has(colorIndex) && colorIndex < SUBJECT_PRESETS.length) colorIndex++;
+        if (colorIndex >= SUBJECT_PRESETS.length) colorIndex = store.subjectList.length % SUBJECT_PRESETS.length;
+        const id = 's' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+        store.subjectList.push({ id, name: clean, colorIndex });
+        rebuildSubjects();
+        ensureSubjectsInAllDays();
+        saveStore();
+        return id;
+      }
+
+      function removeSubject(subjectId) {
+        store.subjectList = store.subjectList.filter((x) => x.id !== subjectId);
+        for (const day of Object.values(store.days)) delete day.subjects[subjectId];
+        rebuildSubjects();
+        saveStore();
       }
 
       function findLegacyTasks(rawSubjects, subjectId) {
@@ -834,18 +1117,21 @@
             : findLegacyTasks(raw.subjects, subj.id);
           if (!sourceTasks) continue;
 
-          for (let t = 0; t < TASKS_PER_SUBJECT; t++) {
-            const rawTask = sourceTasks[t];
-            if (!rawTask || typeof rawTask !== 'object') continue;
-            clean.subjects[subj.id][t].text = typeof rawTask.text === 'string' ? rawTask.text : '';
-            if (Array.isArray(rawTask.boxes)) {
-              for (let b = 0; b < BOXES_PER_TASK; b++) {
-                clean.subjects[subj.id][t].boxes[b] = Boolean(rawTask.boxes[b]);
+          const tasks = sourceTasks.slice(0, MAX_TASKS_PER_SUBJECT).map((rawTask) => {
+            const task = createEmptyTask();
+            if (rawTask && typeof rawTask === 'object') {
+              if (typeof rawTask.text === 'string') task.text = rawTask.text;
+              task.done = rawTask.done === true;
+              if (Array.isArray(rawTask.boxes)) {
+                // 예전 데이터처럼 띄엄띄엄 체크된 경우에도 시간은 그대로 두고 왼쪽부터 채운 형태로 정리
+                task.boxes = Array(Math.min(rawTask.boxes.filter(Boolean).length, MAX_BOXES_PER_TASK)).fill(true);
               }
             }
-          }
+            return task;
+          });
+          clean.subjects[subj.id] = trimTrailingEmpty(normalizeTasks(tasks));
         }
-        return clean;
+        return clampDayBoxes(clean);
       }
 
       function setStorageWarning(show) {
@@ -881,6 +1167,12 @@
           setStorageWarning(true);
         }
 
+        let subjectList = parsed && typeof parsed === 'object' ? sanitizeSubjectList(parsed.subjectList) : null;
+        if (!subjectList) {
+          subjectList = parsed && parsed.days && typeof parsed.days === 'object' ? deriveLegacySubjectList(parsed.days) : [];
+        }
+        SUBJECTS = subjectList.map(makeSubject);
+
         const nextDays = {};
         if (parsed && typeof parsed === 'object' && parsed.days && typeof parsed.days === 'object') {
           for (const [dateStr, dayData] of Object.entries(parsed.days)) {
@@ -896,6 +1188,7 @@
 
         store = {
           weekStart: weekInfo.mondayStr,
+          subjectList,
           days: nextDays,
         };
         saveStore();
@@ -928,12 +1221,7 @@
        * 7. 학습 시간 집계 계산
        * ===================================================================== */
       function getTaskMinutes(task) {
-        if (!task || !Array.isArray(task.boxes)) return 0;
-        let count = 0;
-        for (let b = 0; b < BOXES_PER_TASK; b++) {
-          if (task.boxes[b]) count++;
-        }
-        return count * MINUTES_PER_BOX;
+        return getFilledCount(task) * MINUTES_PER_BOX;
       }
 
       function getSubjectDayMinutes(dayData, subjectId) {
@@ -1088,25 +1376,8 @@
         }
       }
 
-      function renderDailyView() {
-        const container = document.getElementById('daily-subjects-container');
-        if (!container) return;
-
-        const todayData = getTodayData();
-        const dark = isDarkMode();
-
-        container.innerHTML = SUBJECTS.map((subj) => {
-          const subjTasks = todayData.subjects[subj.id] || [];
-          const subjMinutes = getSubjectDayMinutes(todayData, subj.id);
-          const subjBoxes = Math.round(subjMinutes / MINUTES_PER_BOX);
-          const badgeBg = dark ? subj.darkBg : subj.softBg;
-          const badgeBorder = dark ? subj.darkBorder : subj.border;
-          const badgeText = dark ? subj.textDark : subj.textLight;
-
-          const taskRowsHtml = subjTasks.map((task, tIdx) => {
-            const taskMinutes = getTaskMinutes(task);
-            const boxesHtml = task.boxes.map((checked, bIdx) => {
-              const gapClass = (bIdx + 1) % 2 === 0 && bIdx < BOXES_PER_TASK - 1 ? 'hour-gap' : '';
+      function buildBoxHtml(subj, tIdx, bIdx, checked, dark) {
+              const gapClass = (bIdx + 1) % 2 === 0 ? 'hour-gap' : '';
               const bg = checked ? subj.color : (dark ? '#0F172A' : '#F8FAFC');
               const border = checked ? subj.color : (dark ? '#334155' : '#CBD5E1');
               const shadow = checked ? `0 2px 6px -1px ${hexToRgba(subj.color, 0.45)}` : 'none';
@@ -1120,7 +1391,7 @@
                   class="time-box ${gapClass} flex items-center justify-center rounded-lg border-[1.5px] focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
                   style="background-color:${bg}; border-color:${border}; box-shadow:${shadow};"
                   aria-pressed="${checked}"
-                  aria-label="${escapeHtml(subj.name)} 임무 ${tIdx + 1} · ${(bIdx + 1) * MINUTES_PER_BOX}분"
+                  aria-label="${escapeHtml(subj.name)} 학습 목표 ${tIdx + 1} · ${(bIdx + 1) * MINUTES_PER_BOX}분"
                   title="${(bIdx + 1) * MINUTES_PER_BOX}분"
                 >
                   <svg class="box-check h-3.5 w-3.5 text-white transition-opacity duration-100 ${checked ? 'opacity-100' : 'opacity-0'}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1128,13 +1399,28 @@
                   </svg>
                 </button>
               `;
-            }).join('');
+      }
+
+      function buildTaskRowHtml(subj, task, tIdx, dark, badgeText) {
+            const taskMinutes = getTaskMinutes(task);
+            const boxesHtml = Array.from({ length: getDisplayBoxCount(task) }, (_, bIdx) => buildBoxHtml(subj, tIdx, bIdx, Boolean(task.boxes[bIdx]), dark)).join('');
 
             return `
               <div class="rounded-2xl border border-slate-200/75 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/35 p-3 sm:p-3.5 transition-colors hover:border-slate-300 dark:hover:border-slate-700">
                 <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 lg:gap-4">
-                  <!-- 임무 입력 영역 -->
+                  <!-- 학습 목표 입력 영역 -->
                   <div class="flex items-center gap-2.5 flex-1 min-w-0">
+                    <input
+                      type="checkbox"
+                      data-subject="${subj.id}"
+                      data-task="${tIdx}"
+                      ${task.done ? 'checked' : ''}
+                      ${task.text.trim() ? '' : 'disabled'}
+                      class="done-checkbox shrink-0"
+                      style="--done-color:${subj.color};"
+                      title="${task.text.trim() ? '완료' : '학습 목표를 입력하면 체크할 수 있어요'}"
+                      aria-label="${escapeHtml(subj.name)} 학습 목표 ${tIdx + 1} 완료 여부"
+                    />
                     <span
                       class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg text-[11px] font-extrabold text-white"
                       style="background-color:${subj.color};"
@@ -1144,24 +1430,39 @@
                       data-subject="${subj.id}"
                       data-task="${tIdx}"
                       value="${escapeHtml(task.text)}"
-                      placeholder="${escapeHtml(subj.name)} 임무 ${tIdx + 1} 입력..."
-                      class="task-input flex-1 min-w-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm font-medium text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-400"
-                      aria-label="${escapeHtml(subj.name)} 임무 ${tIdx + 1} 내용"
+                      placeholder="학습 목표 입력"
+                      class="task-input ${task.done ? 'task-done' : ''} flex-1 min-w-0 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm font-medium text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                      aria-label="${escapeHtml(subj.name)} 학습 목표 ${tIdx + 1} 내용"
                     />
-                    <!-- 모바일/태블릿용 임무 시간 표시 -->
+                    <!-- 모바일/태블릿용 학습 목표 시간 표시 -->
                     <span
                       id="task-time-mobile-${subj.id}-${tIdx}"
                       class="lg:hidden shrink-0 min-w-[46px] text-right text-xs font-bold tabular-nums"
                       style="color:${taskMinutes > 0 ? badgeText : (dark ? '#64748B' : '#94A3B8')};"
                     >${formatCompactDuration(taskMinutes)}</span>
+                    <button
+                      type="button"
+                      data-delete-task="${tIdx}"
+                      data-subject="${subj.id}"
+                      class="shrink-0 flex h-7 w-7 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-200/70 dark:hover:bg-slate-700 hover:text-rose-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+                      title="이 학습 목표 삭제"
+                      aria-label="${escapeHtml(subj.name)} 학습 목표 ${tIdx + 1} 삭제"
+                    >
+                      <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                      </svg>
+                    </button>
                   </div>
 
                   <!-- 30분 단위 정사각형 4칸 -->
-                  <div class="flex items-center gap-2.5 lg:gap-3 shrink-0">
-                    <div class="box-pair-grid w-auto" role="group" aria-label="${escapeHtml(subj.name)} 임무 ${tIdx + 1} 30분 체크 칸 4개">
-                      ${boxesHtml}
+                  <div class="flex items-center gap-2.5 lg:gap-3 min-w-0 max-w-full lg:max-w-[60%]">
+                    <div class="box-scroll thin-scroll min-w-0 overflow-x-auto px-1 py-1.5">
+                      <div class="box-pair-grid w-max" data-subject="${subj.id}" data-task="${tIdx}" role="group" aria-label="${escapeHtml(subj.name)} 학습 목표 ${tIdx + 1} 30분 체크 칸">
+                        ${boxesHtml}
+                      </div>
                     </div>
-                    <!-- 데스크톱용 임무 시간 표시 -->
+                    <!-- 데스크톱용 학습 목표 시간 표시 -->
                     <span
                       id="task-time-desktop-${subj.id}-${tIdx}"
                       class="hidden lg:inline-block w-14 shrink-0 text-right text-xs font-bold tabular-nums"
@@ -1171,7 +1472,27 @@
                 </div>
               </div>
             `;
-          }).join('');
+      }
+
+      function renderDailyView() {
+        const container = document.getElementById('daily-subjects-container');
+        if (!container) return;
+
+        const todayData = getTodayData();
+        const dark = isDarkMode();
+
+        document.getElementById('daily-empty-state').classList.toggle('hidden', SUBJECTS.length > 0);
+
+        container.innerHTML = SUBJECTS.map((subj) => {
+          todayData.subjects[subj.id] = normalizeTasks(todayData.subjects[subj.id] || []);
+          const subjTasks = todayData.subjects[subj.id];
+          const subjMinutes = getSubjectDayMinutes(todayData, subj.id);
+          const subjBoxes = Math.round(subjMinutes / MINUTES_PER_BOX);
+          const badgeBg = dark ? subj.darkBg : subj.softBg;
+          const badgeBorder = dark ? subj.darkBorder : subj.border;
+          const badgeText = dark ? subj.textDark : subj.textLight;
+
+          const taskRowsHtml = subjTasks.map((task, tIdx) => buildTaskRowHtml(subj, task, tIdx, dark, badgeText)).join('');
 
           return `
             <article
@@ -1189,6 +1510,7 @@
                     <h2 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 dark:text-white">${escapeHtml(subj.name)}</h2>
                   </div>
 
+                  <div class="flex items-center gap-2">
                   <div
                     id="subject-badge-${subj.id}"
                     class="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold tabular-nums"
@@ -1198,24 +1520,24 @@
                     <span class="opacity-50">·</span>
                     <span id="subject-boxes-${subj.id}">${subjBoxes}칸</span>
                   </div>
-                </div>
-
-                <!-- 데스크톱 1~2시간 보조 눈금 -->
-                <div class="hidden lg:flex items-center justify-end pr-[5.2rem] mb-1.5 select-none">
-                  <div class="flex items-center" style="gap:0.375rem;">
-                    <span class="inline-block text-center text-[10px] font-semibold text-slate-400 dark:text-slate-500 tabular-nums" style="width:4.375rem; margin-right:0.5rem;">1시간</span>
-                    <span class="inline-block text-center text-[10px] font-semibold text-slate-400 dark:text-slate-500 tabular-nums" style="width:4.375rem;">2시간</span>
+                  <button type="button" data-delete-subject="${subj.id}" title="과목과 기록 삭제" class="rounded-full px-2.5 py-1 text-xs font-bold text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-rose-600 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400" aria-label="${escapeHtml(subj.name)} 과목 삭제">삭제</button>
                   </div>
                 </div>
 
-                <!-- 임무 3줄 -->
-                <div class="space-y-2.5">
+                <!-- 학습 목표 목록 -->
+                <div id="task-list-${subj.id}" class="space-y-2.5">
                   ${taskRowsHtml}
                 </div>
 
+                <button
+                  type="button"
+                  data-add-task="${subj.id}"
+                  class="mt-2.5 w-full rounded-xl border border-dashed border-slate-300 dark:border-slate-600 py-2 text-xs font-bold text-slate-500 dark:text-slate-400 transition-colors hover:border-slate-400 hover:text-slate-700 dark:hover:text-slate-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+                >+ 학습 목표 추가</button>
+
                 <!-- 모바일/태블릿용 안내 힌트 -->
                 <p class="mt-2.5 lg:hidden text-[11px] font-medium text-slate-400 dark:text-slate-500 text-right">
-                  한 칸 = 30분 · 총 4칸 (임무당 최대 2시간)
+                  한 칸 = 30분 · 왼쪽부터 채우고, 다 채우면 칸이 늘어나요
                 </p>
               </div>
             </article>
@@ -1229,17 +1551,66 @@
        * 정사각형 칸 1개를 토글한 뒤 전체 DOM을 다시 그리지 않고
        * 필요한 요소만 가볍고 매끄럽게 갱신합니다.
        */
+      let lastLimitToastAt = 0;
+      let pendingRevealBox = null;
+
+      // 칸 영역(가로 스크롤)만 움직여서 해당 칸이 보이게 합니다. (페이지 세로 스크롤은 건드리지 않음)
+      function revealBox(box) {
+        const scroller = box && box.closest('.box-scroll');
+        if (!scroller) return;
+        const b = box.getBoundingClientRect();
+        const c = scroller.getBoundingClientRect();
+        let delta = 0;
+        if (b.right > c.right) delta = b.right - c.right + 8;
+        else if (b.left < c.left) delta = b.left - c.left - 8;
+        if (delta !== 0) scroller.scrollTo({ left: scroller.scrollLeft + delta, behavior: 'smooth' });
+      }
+
+      // 하루 학습 시간이 6시간에 도달하는 순간 배너 표시 (6초 뒤 자동으로 닫힘, 클릭해도 닫힘)
+      const OVERSTUDY_THRESHOLD_MINUTES = 6 * 60;
+      let overstudyTimer = null;
+
+      function showOverstudyBanner() {
+        const el = document.getElementById('overstudy-banner');
+        if (!el) return;
+        el.textContent = '예에? 쥐;;;랄 \n 엄 줴줴이야';
+        el.classList.remove('hidden');
+        clearTimeout(overstudyTimer);
+        overstudyTimer = setTimeout(() => el.classList.add('hidden'), 6000);
+      }
+
       function setBoxState(subjectId, taskIdx, boxIdx, nextVal, withPop = true) {
         const subj = SUBJECTS.find((s) => s.id === subjectId);
         if (!subj) return;
 
         const todayData = getTodayData();
         const task = todayData.subjects[subjectId]?.[taskIdx];
-        if (!task || boxIdx < 0 || boxIdx >= BOXES_PER_TASK) return;
-        if (task.boxes[boxIdx] === nextVal) return;
+        if (!task || boxIdx < 0) return;
 
-        task.boxes[boxIdx] = nextVal;
+        // 왼쪽부터 차례대로만 채울 수 있고, 지울 때는 마지막으로 채운 칸부터 지웁니다.
+        const filled = getFilledCount(task);
+        if (nextVal ? boxIdx !== filled : boxIdx !== filled - 1) return;
+
+        if (nextVal && (filled >= MAX_BOXES_PER_TASK || getDayTotalMinutes(todayData) >= MAX_BOXES_PER_DAY * MINUTES_PER_BOX)) {
+          const now = Date.now();
+          if (now - lastLimitToastAt > 2000) {
+            lastLimitToastAt = now;
+            showToast(filled >= MAX_BOXES_PER_TASK
+              ? '학습 목표 하나는 최대 24시간까지 기록할 수 있어요.'
+              : '하루 학습 시간은 최대 24시간까지 기록할 수 있어요.');
+          }
+          return;
+        }
+
+        task.boxes = Array(nextVal ? filled + 1 : filled - 1).fill(true);
         saveStore();
+
+        if (nextVal) {
+          const totalNow = getDayTotalMinutes(todayData);
+          if (totalNow >= OVERSTUDY_THRESHOLD_MINUTES && totalNow - MINUTES_PER_BOX < OVERSTUDY_THRESHOLD_MINUTES) {
+            showOverstudyBanner();
+          }
+        }
 
         const dark = isDarkMode();
         const badgeText = dark ? subj.textDark : subj.textLight;
@@ -1265,7 +1636,25 @@
           }
         }
 
-        // 해당 임무 시간 라벨 갱신
+        // 칸 개수 동기화: 모두 채우면 오른쪽에 한 칸 추가, 되돌리면 여분 칸 제거
+        const grid = document.querySelector(`.box-pair-grid[data-subject="${subjectId}"][data-task="${taskIdx}"]`);
+        if (grid) {
+          const want = getDisplayBoxCount(task);
+          while (grid.children.length > want) grid.lastElementChild.remove();
+          let addedBox = null;
+          while (grid.children.length < want) {
+            grid.insertAdjacentHTML('beforeend', buildBoxHtml(subj, taskIdx, grid.children.length, false, dark));
+            addedBox = grid.lastElementChild;
+          }
+          // 마우스를 누르고 있는 동안 스크롤하면 커서 밑의 칸이 바뀌어 한 번에 두 칸이 채워지므로,
+          // 마우스 조작 중에는 스크롤을 미루고 마우스를 뗀 뒤에 새 칸을 보여줍니다.
+          if (addedBox) {
+            if (dragState.active) pendingRevealBox = addedBox;
+            else revealBox(addedBox);
+          }
+        }
+
+        // 해당 학습 목표 시간 라벨 갱신
         const taskMinutes = getTaskMinutes(task);
         const taskTimeText = formatCompactDuration(taskMinutes);
         const taskColor = taskMinutes > 0 ? badgeText : (dark ? '#64748B' : '#94A3B8');
@@ -1364,7 +1753,7 @@
 
         // Y축 최대값 계산 (최소 4시간, 2시간 단위 올림)
         const maxDayMins = Math.max(0, ...stats.dailySummaries.map((d) => d.totalMinutes));
-        const maxScaleHours = Math.max(4, Math.ceil((maxDayMins / 60) / 2) * 2);
+        const maxScaleHours = 24; // 세로축 최대 24시간 고정
         const maxScaleMins = maxScaleHours * 60;
         const gridSteps = [1, 0.75, 0.5, 0.25, 0];
 
@@ -1591,7 +1980,7 @@
 
           const itemsHtml = activeTasks.map((t, idx) => {
             const tm = getTaskMinutes(t);
-            const titleText = t.text && t.text.trim() !== '' ? escapeHtml(t.text.trim()) : `임무 ${idx + 1}`;
+            const titleText = t.text && t.text.trim() !== '' ? escapeHtml(t.text.trim()) : `학습 목표 ${idx + 1}`;
             return `
               <li class="flex items-center justify-between gap-3 rounded-xl bg-white/80 dark:bg-slate-900/60 px-3 py-2 text-xs sm:text-sm">
                 <span class="font-medium text-slate-700 dark:text-slate-200 truncate">${titleText}</span>
@@ -1616,7 +2005,7 @@
 
         body.innerHTML = subjectBlocks || `
           <div class="py-12 text-center">
-            <p class="text-sm font-semibold text-slate-400 dark:text-slate-500">이 날짜에는 기록된 임무나 학습 시간이 없습니다.</p>
+            <p class="text-sm font-semibold text-slate-400 dark:text-slate-500">이 날짜에는 기록된 학습 목표나 학습 시간이 없습니다.</p>
           </div>
         `;
 
@@ -1679,24 +2068,28 @@
 
       function closeSyncModal() {
         document.getElementById('sync-modal').classList.add('hidden');
+        resetImportDrop();
       }
 
       function mergeDayData(baseDay, incomingDay) {
         const merged = sanitizeDayData(baseDay);
         const incoming = sanitizeDayData(incomingDay);
         for (const subj of SUBJECTS) {
-          for (let t = 0; t < TASKS_PER_SUBJECT; t++) {
-            const baseTask = merged.subjects[subj.id][t];
-            const incTask = incoming.subjects[subj.id][t];
+          const baseTasks = merged.subjects[subj.id];
+          const incTasks = incoming.subjects[subj.id];
+          for (let t = 0; t < incTasks.length; t++) {
+            const incTask = incTasks[t];
+            if (!baseTasks[t]) baseTasks[t] = createEmptyTask();
+            const baseTask = baseTasks[t];
+            baseTask.done = Boolean(baseTask.done || incTask.done);
             if (!baseTask.text.trim() && incTask.text.trim()) {
               baseTask.text = incTask.text;
             }
-            for (let b = 0; b < BOXES_PER_TASK; b++) {
-              baseTask.boxes[b] = Boolean(baseTask.boxes[b] || incTask.boxes[b]);
-            }
+            baseTask.boxes = Array(Math.max(getFilledCount(baseTask), getFilledCount(incTask))).fill(true);
           }
+          merged.subjects[subj.id] = trimTrailingEmpty(normalizeTasks(baseTasks));
         }
-        return merged;
+        return clampDayBoxes(merged);
       }
 
       function copyBackupCode() {
@@ -1741,6 +2134,58 @@
         }
       }
 
+      /* 백업 JSON 파일 읽기 (파일 선택 / 드래그 앤 드롭 공용) */
+      function readBackupFile(file, extraNote = '') {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const text = typeof reader.result === 'string' ? reader.result : '';
+          document.getElementById('sync-import-code').value = text;
+          const note = extraNote ? ` ${extraNote}` : '';
+          setSyncFeedback(`"${file.name}" 파일을 불러왔습니다. "기존과 병합" 또는 "덮어쓰기"를 눌러 적용하세요.${note}`, false);
+        };
+        reader.onerror = () => {
+          setSyncFeedback('파일을 읽는 중 오류가 발생했습니다.', true);
+        };
+        reader.readAsText(file, 'utf-8');
+      }
+
+      function isJsonFile(file) {
+        return /\.json$/i.test(file.name) || file.type === 'application/json';
+      }
+
+      let importDragDepth = 0;
+
+      function setImportDropActive(active) {
+        const zone = document.getElementById('import-dropzone');
+        if (!zone) return;
+        zone.classList.toggle('dropzone-active', active);
+        document.getElementById('dropzone-title').textContent = active
+          ? '여기에 놓으면 불러옵니다'
+          : 'JSON 백업 파일을 여기에 끌어다 놓으세요';
+      }
+
+      function resetImportDrop() {
+        importDragDepth = 0;
+        setImportDropActive(false);
+      }
+
+      function dragHasFiles(e) {
+        return Array.from(e.dataTransfer?.types || []).includes('Files');
+      }
+
+      function handleImportDrop(e) {
+        const files = Array.from(e.dataTransfer?.files || []);
+        if (files.length === 0) return;
+        const jsonFile = files.find(isJsonFile);
+        if (!jsonFile) {
+          setSyncFeedback('JSON 파일(.json)만 불러올 수 있습니다. 백업 화면에서 저장한 JSON 파일을 놓아 주세요.', true);
+          return;
+        }
+        const note = files.length > 1 ? `(${files.length}개 중 JSON 파일 1개만 불러왔습니다.)` : '';
+        readBackupFile(jsonFile, note);
+      }
+
       function importBackupText(rawText, mode = 'merge') {
         const trimmed = String(rawText ?? '').trim();
         if (!trimmed) {
@@ -1757,7 +2202,7 @@
         }
 
         if (!parsed || typeof parsed !== 'object' || !parsed.days || typeof parsed.days !== 'object') {
-          setSyncFeedback('학습 플래너 백업 형식이 아닙니다.', true);
+          setSyncFeedback('Brainless Study Planner 백업 형식이 아닙니다.', true);
           return;
         }
 
@@ -1771,6 +2216,17 @@
           return;
         }
 
+        const incomingSubjects = sanitizeSubjectList(parsed.subjectList) || deriveLegacySubjectList(parsed.days);
+        if (mode === 'overwrite') {
+          store.subjectList = incomingSubjects;
+        } else {
+          for (const sj of incomingSubjects) {
+            if (!store.subjectList.some((x) => x.id === sj.id)) store.subjectList.push(sj);
+          }
+        }
+        rebuildSubjects();
+        ensureSubjectsInAllDays();
+
         if (mode === 'overwrite') {
           const nextDays = {};
           for (const [dateStr, dayData] of incomingEntries) {
@@ -1779,7 +2235,7 @@
           if (!nextDays[activeTodayStr]) {
             nextDays[activeTodayStr] = createEmptyDayData();
           }
-          store = { weekStart: weekInfo.mondayStr, days: nextDays };
+          store = { weekStart: weekInfo.mondayStr, subjectList: store.subjectList, days: nextDays };
         } else {
           for (const [dateStr, dayData] of incomingEntries) {
             store.days[dateStr] = mergeDayData(store.days[dateStr], dayData);
@@ -1842,6 +2298,8 @@
         try {
           const parsed = JSON.parse(e.newValue);
           if (!parsed || typeof parsed !== 'object' || !parsed.days || typeof parsed.days !== 'object') return;
+          const syncedSubjects = sanitizeSubjectList(parsed.subjectList) || deriveLegacySubjectList(parsed.days);
+          SUBJECTS = syncedSubjects.map(makeSubject);
           const weekInfo = getWeekInfo(parseLocalDateStr(activeTodayStr));
           const nextDays = {};
           for (const [dateStr, dayData] of Object.entries(parsed.days)) {
@@ -1864,7 +2322,7 @@
               }
             : null;
 
-          store = { weekStart: weekInfo.mondayStr, days: nextDays };
+          store = { weekStart: weekInfo.mondayStr, subjectList: syncedSubjects, days: nextDays };
           renderAll();
 
           if (focusMeta) {
@@ -1935,18 +2393,123 @@
         });
         document.getElementById('input-import-file').addEventListener('change', (e) => {
           const file = e.target.files?.[0];
-          if (!file) return;
-          const reader = new FileReader();
-          reader.onload = () => {
-            const text = typeof reader.result === 'string' ? reader.result : '';
-            document.getElementById('sync-import-code').value = text;
-            setSyncFeedback(`"${file.name}" 파일을 불러왔습니다. "기존과 병합" 또는 "덮어쓰기"를 눌러 적용하세요.`, false);
-          };
-          reader.onerror = () => {
-            setSyncFeedback('파일을 읽는 중 오류가 발생했습니다.', true);
-          };
-          reader.readAsText(file, 'utf-8');
+          if (file) readBackupFile(file);
           e.target.value = '';
+        });
+
+        // JSON 파일 드래그 앤 드롭 가져오기
+        const importCard = document.getElementById('sync-import-card');
+        const dropzone = document.getElementById('import-dropzone');
+        const importFileInput = document.getElementById('input-import-file');
+
+        dropzone.addEventListener('click', () => importFileInput.click());
+        dropzone.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            importFileInput.click();
+          }
+        });
+
+        importCard.addEventListener('dragenter', (e) => {
+          if (!dragHasFiles(e)) return;
+          e.preventDefault();
+          importDragDepth += 1;
+          setImportDropActive(true);
+        });
+        importCard.addEventListener('dragover', (e) => {
+          if (!dragHasFiles(e)) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'copy';
+        });
+        importCard.addEventListener('dragleave', (e) => {
+          if (!dragHasFiles(e)) return;
+          importDragDepth = Math.max(0, importDragDepth - 1);
+          if (importDragDepth === 0) setImportDropActive(false);
+        });
+        importCard.addEventListener('drop', (e) => {
+          if (!dragHasFiles(e)) return;
+          e.preventDefault();
+          resetImportDrop();
+          handleImportDrop(e);
+        });
+
+        // 모달 안 다른 곳에 파일을 놓아도 브라우저가 파일을 열어버리지 않도록 방지
+        const syncModalEl = document.getElementById('sync-modal');
+        ['dragover', 'drop'].forEach((type) => {
+          syncModalEl.addEventListener(type, (e) => {
+            if (!dragHasFiles(e)) return;
+            e.preventDefault();
+            if (type === 'dragover' && !e.target.closest('#sync-import-card')) {
+              e.dataTransfer.dropEffect = 'none';
+            }
+          });
+        });
+        window.addEventListener('dragend', resetImportDrop);
+        window.addEventListener('drop', resetImportDrop);
+
+        document.getElementById('overstudy-banner').addEventListener('click', (e) => {
+          clearTimeout(overstudyTimer);
+          e.currentTarget.classList.add('hidden');
+        });
+
+        // 과목 삭제 확인 배너
+        const confirmBanner = document.getElementById('confirm-banner');
+        document.getElementById('btn-confirm-cancel').addEventListener('click', closeDeleteConfirm);
+        document.getElementById('btn-confirm-ok').addEventListener('click', () => {
+          const action = pendingDelete;
+          closeDeleteConfirm();
+          if (action) action();
+        });
+        confirmBanner.addEventListener('click', (e) => {
+          if (e.target === confirmBanner) closeDeleteConfirm();
+        });
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && pendingDelete) closeDeleteConfirm();
+        });
+
+        // 과목 추가 / 삭제
+        const addBtn = document.getElementById('btn-show-add-subject');
+        const addForm = document.getElementById('subject-add-form');
+        const addInput = document.getElementById('input-subject-name');
+        const closeAddForm = () => {
+          addForm.classList.add('hidden');
+          addForm.classList.remove('flex');
+          addBtn.classList.remove('hidden');
+        };
+        const submitAddSubject = () => {
+          const id = addSubject(addInput.value);
+          if (!id) return;
+          closeAddForm();
+          renderAll();
+          document.getElementById(`subject-card-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        };
+        addBtn.addEventListener('click', () => {
+          addBtn.classList.add('hidden');
+          addForm.classList.remove('hidden');
+          addForm.classList.add('flex');
+          addInput.value = '';
+          addInput.focus();
+        });
+        document.getElementById('btn-cancel-add-subject').addEventListener('click', closeAddForm);
+        document.getElementById('btn-confirm-add-subject').addEventListener('click', submitAddSubject);
+        addInput.addEventListener('keydown', (e) => {
+          if (e.isComposing) return; // 한글 입력 조합 중 Enter 무시
+          if (e.key === 'Enter') { e.preventDefault(); submitAddSubject(); }
+          if (e.key === 'Escape') closeAddForm();
+        });
+        document.getElementById('daily-subjects-container').addEventListener('click', (e) => {
+          const addTaskBtn = e.target.closest('[data-add-task]');
+          if (addTaskBtn) {
+            addTaskRow(addTaskBtn.dataset.addTask);
+            return;
+          }
+          const delTaskBtn = e.target.closest('[data-delete-task]');
+          if (delTaskBtn) {
+            openDeleteTaskConfirm(delTaskBtn.dataset.subject, Number(delTaskBtn.dataset.deleteTask));
+            return;
+          }
+          const btn = e.target.closest('[data-delete-subject]');
+          if (btn) openDeleteSubjectConfirm(btn.dataset.deleteSubject);
         });
 
         // 초기화 모달
@@ -2010,7 +2573,7 @@
           }
         });
 
-        // 매일 보기: 임무 텍스트 입력 즉시 자동 저장 (리렌더 없이 포커스 유지)
+        // 매일 보기: 학습 목표 텍스트 입력 즉시 자동 저장 (리렌더 없이 포커스 유지)
         const dailyContainer = document.getElementById('daily-subjects-container');
         dailyContainer.addEventListener('input', (e) => {
           const input = e.target.closest('.task-input');
@@ -2020,8 +2583,32 @@
           const todayData = getTodayData();
           if (todayData.subjects[subjectId]?.[taskIdx]) {
             todayData.subjects[subjectId][taskIdx].text = input.value;
+            const hasText = input.value.trim() !== '';
+            const doneCb = input.parentElement.querySelector('.done-checkbox');
+            if (doneCb) {
+              doneCb.disabled = !hasText;
+              doneCb.title = hasText ? '완료' : '학습 목표를 입력하면 체크할 수 있어요';
+              if (!hasText && doneCb.checked) {
+                doneCb.checked = false;
+                todayData.subjects[subjectId][taskIdx].done = false;
+                input.classList.remove('task-done');
+              }
+            }
             saveStore();
           }
+        });
+
+        // 매일 보기: 학습 목표 완료 체크박스
+        dailyContainer.addEventListener('change', (e) => {
+          const cb = e.target.closest('.done-checkbox');
+          if (!cb) return;
+          const subjectId = cb.dataset.subject;
+          const task = getTodayData().subjects[subjectId]?.[Number(cb.dataset.task)];
+          if (!task) return;
+          if (!task.text.trim()) { cb.checked = false; return; }
+          task.done = cb.checked;
+          saveStore();
+          cb.parentElement.querySelector('.task-input')?.classList.toggle('task-done', cb.checked);
         });
 
         // 매일 보기: 30분 칸 클릭 토글 & 마우스 드래그 연속 채우기/지우기
@@ -2033,8 +2620,9 @@
           const subjectId = boxBtn.dataset.subject;
           const taskIdx = Number(boxBtn.dataset.task);
           const boxIdx = Number(boxBtn.dataset.box);
-          const current = getTodayData().subjects[subjectId]?.[taskIdx]?.boxes[boxIdx];
-          if (typeof current !== 'boolean') return;
+          const taskObj = getTodayData().subjects[subjectId]?.[taskIdx];
+          if (!taskObj) return;
+          const current = Boolean(taskObj.boxes[boxIdx]);
 
           const nextVal = !current;
           dragState.active = true;
@@ -2062,6 +2650,11 @@
           dragState.active = false;
           dragState.subjectId = null;
           dragState.taskIndex = null;
+          if (pendingRevealBox) {
+            const box = pendingRevealBox;
+            pendingRevealBox = null;
+            if (box.isConnected) revealBox(box);
+          }
         });
 
         // 터치 및 키보드(Enter/Space) 접근성용 click 이벤트
@@ -2075,9 +2668,9 @@
           const subjectId = boxBtn.dataset.subject;
           const taskIdx = Number(boxBtn.dataset.task);
           const boxIdx = Number(boxBtn.dataset.box);
-          const current = getTodayData().subjects[subjectId]?.[taskIdx]?.boxes[boxIdx];
-          if (typeof current === 'boolean') {
-            setBoxState(subjectId, taskIdx, boxIdx, !current, true);
+          const taskObj = getTodayData().subjects[subjectId]?.[taskIdx];
+          if (taskObj) {
+            setBoxState(subjectId, taskIdx, boxIdx, !taskObj.boxes[boxIdx], true);
           }
         });
 
